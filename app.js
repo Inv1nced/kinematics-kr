@@ -1,0 +1,525 @@
+import { tasks, groups, num, mm, symbol, symbols } from './content.js';
+import { lessons, labs, route } from './lessons.js';
+import { diagram, metrics, player, toothDetail } from './diagrams.js';
+import { transmissions, plans } from './transmission.js';
+
+const main = document.querySelector('main');
+const storeKey = 'gear-lab-v1';
+const fresh = () => ({ solved: [], transmission: [], lessonTests: [], mock: null });
+function load() {
+  try { return { ...fresh(), ...JSON.parse(localStorage.getItem(storeKey)) }; }
+  catch { return fresh(); }
+}
+let state = load();
+const save = () => {
+  try { localStorage.setItem(storeKey, JSON.stringify(state)); } catch {}
+  updateProgress();
+};
+let cleanup = [];
+let page = '';
+const dispose = () => {
+  cleanup.forEach(fn => fn());
+  cleanup = [];
+};
+const pick = (list, id) => list.find(item => item.id === id) ?? list[0];
+const esc = (s) => String(s).replace(/[&<>"']/g, char=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
+const math = (s) => esc(s).replace(/\[([^\]]+)\]/g, '<sub>$1</sub>');
+const formula = (s) => `<div class="formula">${s.split('\n').map(line=>`<div>${math(line)}</div>`).join('')}</div>`;
+const valuesText = (key,value) => `${math(symbol(key))} = ${num(value)}${mm(key)?' мм':''}`;
+const smallArrow = '<span aria-hidden="true">↗</span>';
+const options = (items, current) => items.map(([key,label])=>`<option value="${esc(key)}"${key===current?' selected':''}>${esc(label)}</option>`).join('');
+const taskShort = (item) => `${groups[item.group].short} №${item.n}`;
+const directoryLink = (target,item, label, selected, solved=false) => `<a href="#${target}/${item.id}" class="directory-link"${selected?' aria-current="page"':''}><span>${label}</span>${solved?'<span class="done-mark" aria-label="Пройдено">✓</span>':''}</a>`;
+
+function updateProgress() {
+  const count=state.solved.length;
+  document.querySelector('#progress-count').textContent=`${count} / ${tasks.length}`;
+  document.querySelector('#progress-bar').value=count;
+  const local=main.querySelector('#local-progress');
+  if(local) local.textContent=`${count} из ${tasks.length} решено`;
+}
+
+function setupStage(type, cfg) {
+  const root=main.querySelector('[data-stage]');
+  const scene=player(root,type,cfg);
+  cleanup.push(scene.destroy);
+  return scene;
+}
+function stageShell(caption, { compact=false, extra='' } = {}) {
+  return `<div class="stage${compact?' compact':''}" data-stage>
+    <div class="figure-top"><span class="figure-marker"></span><span>${caption}</span></div>
+    <div class="plot"></div>
+    <div class="player">
+      <div class="player-buttons"><button class="button primary play" type="button" data-play><span aria-hidden="true">▶</span> Пуск</button>
+        <button class="button icon" type="button" data-reset aria-label="Сначала" title="Сначала">↺</button></div>
+      <label class="timeline"><span class="sr-only">Время анимации</span><input type="range" min="0" max="12" step="0.05" value="0"><span class="clock">0 с</span></label>
+      <label class="speed"><span class="sr-only">Скорость анимации</span><select data-speed>${options([['0.25','0,25×'],['0.5','0,5×'],['1','1×'],['1.5','1,5×'],['2','2×']],'1')}</select></label>
+    </div>
+    ${extra}
+  </div>`;
+}
+
+function home() {
+  const overview=[20,40,4];
+  const metricsNow=metrics(overview);
+  return {
+    html:`<section class="hero"><div class="hero-inner"><div class="hero-copy">
+      <p class="hero-meta">Подготовка к КР по кинематике</p>
+      <h1>Зубчатые<br>механизмы</h1>
+      <p class="lede">Запускай шестерни, подставляй числа по рисунку и строй план скоростей шаг за шагом.</p>
+      <div class="actions"><a class="button hero-button" href="#learn">Начать с нуля</a><a class="button outline light" href="#mock">Пробная КР ${smallArrow}</a></div>
+      </div><div class="hero-figure">${stageShell('Внешнее зацепление · вид вдоль осей')}</div></div>
+    </section>
+    <section class="home-content">
+      <div class="format-head"><div><h2>Что будет на контрольной</h2><p>90 минут · 2–3 листа А4 и чертёжные инструменты</p></div><a href="#mock" class="plain-link">Формат пробной КР ${smallArrow}</a></div>
+      <div class="exam-grid">
+        <a class="exam-panel" href="#tasks"><div class="panel-index">1</div><div><h3>Параметры зацепления</h3><p>На КР — 5 коротких задач. Для подготовки здесь все 29 вариантов из АУД и ДЗ.</p><strong>Открыть задачи ${smallArrow}</strong></div></a>
+        <a class="exam-panel" href="#transmissions"><div class="panel-index part-two">2</div><div><h3>Передаточные отношения</h3><p>На КР — 2 схемы, включая планетарную. Каждую решаем формулами и планом скоростей.</p><strong>Научиться строить план ${smallArrow}</strong></div></a>
+      </div>
+      <section class="route"><div><h2>С чего начать</h2><p>Пять уроков вводят обозначения, формулы и проверку. Затем переходи к схемам и решению на бумаге.</p><a class="plain-link" href="#lab">Открыть лабораторию механизмов ${smallArrow}</a></div>
+      <ol>
+        ${route.map(([title,body,time])=>`<li><div><strong>${title}</strong><p>${body}</p></div><span>${time}</span></li>`).join('')}
+        <li><div><strong>Построй два плана скоростей</strong><p>Разбери общий вал и планетарный механизм. Затем повтори чертёж на А4 без подсказок.</p></div><span>40–60 мин</span></li>
+      </ol></section>
+    </section>`,
+    mount:()=>setupStage('pair',{dimensions:overview,focus:['a','z1','z2','u'],visible:['a','z1','z2','u'],values:metricsNow,highlight:false,time:0}),
+  };
+}
+
+function taskDirectory(current) {
+  return `<aside class="directory task-directory" aria-label="Список задач">
+    <div class="side-head"><h2>Часть 1</h2><span id="local-progress"></span><button type="button" class="directory-toggle" aria-expanded="false">Выбрать задачу</button></div>
+    ${Object.entries(groups).map(([id,group])=>`<section class="task-group"><h3>${group.title}</h3><p>${math(group.detail)}</p><div class="number-grid">
+      ${tasks.filter(t=>t.group===id).map(t=>`<a href="#tasks/${t.id}" aria-label="${taskShort(t)}${state.solved.includes(t.id)?', решено':''}" class="number-cell${state.solved.includes(t.id)?' solved':''}"${t.id===current.id?' aria-current="page"':''}>${t.n}${state.solved.includes(t.id)?'<span></span>':''}</a>`).join('')}
+    </div></section>`).join('')}
+    <a class="directory-link forward" href="#transmissions"><span>Ко второй части</span>${smallArrow}</a>
+  </aside>`;
+}
+
+function answerForm(fields, title = 'Проверить ответ') {
+  return `<form class="answer-form" novalidate><div class="answer-inputs">${fields.map((field,i)=>`<label class="answer-field"><span class="math-symbol">${math(field.label)}${field.unit?` <small>${esc(field.unit)}</small>`:''}</span><input name="number-${i}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${esc(field.accessible)}" placeholder="Ответ"></label>`).join('')}</div>
+    <button class="button primary" type="submit">${title}</button><p class="answer-status" role="status"></p></form>`;
+}
+
+function parseAnswer(raw) {
+  const str=raw.trim().replace(/[−–]/g,'-').replaceAll(',','.').replaceAll(' ','').replace(/pi/gi,'π');
+  const part='[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+  if(new RegExp(`^${part}$`).test(str)) return Number(str);
+  const frac=str.match(new RegExp(`^(${part})/(\\d+(?:\\.\\d+)?)$`));
+  if(frac) return Number(frac[1])/Number(frac[2]);
+  if(str==='π'||str==='+π') return Math.PI;
+  if(str==='-π') return -Math.PI;
+  const pi=str.match(new RegExp(`^(${part})\\*?π(?:/(\\d+(?:\\.\\d+)?))?$`)) ??
+    str.match(new RegExp(`^π\\*(${part})(?:/(\\d+(?:\\.\\d+)?))?$`));
+  return pi ? Number(pi[1])*Math.PI/Number(pi[2]??1) : NaN;
+}
+function grade(value, target) {
+  if (!Number.isFinite(value)) return 'invalid';
+  if (Math.abs(value-target.value)<=0.0051) return 'correct';
+  if (target.alt!==undefined && Math.abs(value-target.alt)<=0.0051) return 'alternate';
+  return 'wrong';
+}
+function bindAnswer(form, fields, onSuccess) {
+  form.addEventListener('submit', event=>{
+    event.preventDefault();
+    const data=new FormData(form);
+    const results=fields.map((field,i)=>grade(parseAnswer(String(data.get('number-'+i))),field));
+    results.forEach((result,i)=>form.elements['number-'+i].setAttribute('aria-invalid',String(result==='invalid'||result==='wrong')));
+    const status=form.querySelector('.answer-status');
+    if (results.includes('invalid')) {
+      status.textContent='Запиши число без единиц. Для шага можно использовать π, например 4π.';
+      status.dataset.result='wrong';
+      return;
+    }
+    if (results.includes('wrong')) {
+      const names=fields.filter((_,i)=>results[i]==='wrong').map(field=>field.accessible);
+      status.textContent=names.length===1?`Перепроверь: ${names[0].toLowerCase()}. Можно открыть подсказку.`:'Перепроверь вычисления. Можно открыть подсказку или посмотреть первый шаг.';
+      status.dataset.result='wrong';
+      return;
+    }
+    status.textContent=results.includes('alternate')?'Верно для буквальной подстановки округлённых данных. В разборе показан и вариант с целыми зубьями.':'Верно. Ответ сохранён в прогрессе.';
+    status.dataset.result='correct';
+    onSuccess();
+  });
+}
+
+function stepper(steps, step, final = null) {
+  const end=steps.length-1;
+  const current=steps[step];
+  return `<div class="stepper-head"><div class="step-chips" aria-label="Номера шагов">${steps.map((_,i)=>`<button type="button" data-step="${i}"${i===step?' aria-current="step"':''} aria-label="Шаг ${i+1}">${i+1}</button>`).join('')}</div><span>Шаг ${step+1} из ${steps.length}</span></div>
+    <div class="step-text"><h3>${current.title}</h3><p>${current.body??current.story}</p>${formula(current.formula)}
+    <button type="button" class="visual-jump" data-show-visual>Посмотреть на схеме ↗</button>
+    ${step===end&&final?final:''}</div>
+    <div class="step-controls"><button class="button outline" type="button" data-step="${step-1}"${step===0?' disabled':''}>← Назад</button>
+    <button class="button primary" type="button" data-step="${step+1}"${step===end?' disabled':''}>Следующий шаг →</button></div>`;
+}
+
+function taskPage(id) {
+  const item=pick(tasks,id);
+  const labels=item.answers.map(a=>({ ...a, label:symbol(a.key), accessible:symbols[a.key], unit:mm(a.key)?'мм':'' }));
+  const group=groups[item.group];
+  const index=tasks.indexOf(item);
+  const initial=Object.keys(item.given);
+  const physical=metrics(item.dimensions);
+  const note=item.note?'<small class="schematic-note">На рисунке показана модель с целыми числами зубьев.</small>':'';
+  const results=item.answers.map(a=>a.expression ? `${symbol(a.key)} = ${a.expression} ≈ ${num(a.value,2)} мм` : `${symbol(a.key)} = ${num(a.value)}${mm(a.key)?' мм':''}`).join('\n');
+  const end=`<div class="solution-answer"><strong>Ответ</strong>${formula(results)}<p>${math(item.check)}</p>${item.note?`<p class="note">${item.note}</p>`:''}</div>`;
+  return {
+    html:`<div class="workbench">${taskDirectory(item)}<article class="work-body">
+      <div class="page-meta"><span>${taskShort(item)}</span><span>${item.group==='aud'?'стр. '+(item.n+4):group.page}${item.group==='aud'?', сборник АУД':', сборник ДЗ'}</span></div>
+      <h1>${item.title}</h1>
+      <div class="task-grid">
+        <section class="exercise">
+          <p class="context">Два стандартных прямозубых колеса с внешним зацеплением. Колесо 1 ведущее.</p>
+          <div class="givens"><h2>Дано</h2><ul>${Object.entries(item.given).map(([key,value])=>`<li data-given="${key}" title="${symbols[key]}">${valuesText(key,value)}</li>`).join('')}</ul></div>
+          <div class="find"><h2>Найти</h2><p>${labels.map(a=>`${math(a.label)} — ${a.accessible.toLowerCase()}`).join('<br>')}</p></div>
+          ${answerForm(labels)}
+          <details class="hint"><summary>Подсказка</summary><p>Начни отсюда. ${item.steps[0].body}</p></details>
+          <button class="button outline solution-toggle" type="button" aria-expanded="false" aria-controls="solution">Открыть пошаговое решение</button>
+          <section class="solution" id="solution" hidden></section>
+        </section>
+        <div class="visual-stack">
+          ${stageShell('Схема зацепления',{extra:`<div id="tooth-zoom"></div>${note}<p class="figure-caption" id="figure-caption">Пунктир показывает делительные окружности. Размеры из условия отмечены на схеме.</p>`})}
+        </div>
+      </div>
+      <div class="pagination">${index>0?`<a class="button outline" href="#tasks/${tasks[index-1].id}">← ${taskShort(tasks[index-1])}</a>`:'<span></span>'}
+      ${index<tasks.length-1?`<a class="button outline" href="#tasks/${tasks[index+1].id}">${taskShort(tasks[index+1])} →</a>`:'<a class="button outline" href="#transmissions">Часть 2 →</a>'}</div>
+    </article></div>`,
+    mount:()=>{
+      const base={dimensions:item.dimensions,focus:[],visible:initial,values:item.given,highlight:false};
+      const scene=setupStage('pair',base);
+      const directory=main.querySelector('.task-directory');
+      const directoryToggle=directory.querySelector('.directory-toggle');
+      directoryToggle.addEventListener('click',()=>{
+        const open=directory.classList.toggle('is-open');
+        directoryToggle.setAttribute('aria-expanded',String(open));
+        directoryToggle.textContent=open?'Свернуть список':'Выбрать задачу';
+      });
+      const section=main.querySelector('#solution');
+      const caption=main.querySelector('#figure-caption');
+      const zoom=main.querySelector('#tooth-zoom');
+      zoom.innerHTML=toothDetail(initial,item.given);
+      let current=0;
+      const showStep=()=>{
+        const step=item.steps[current];
+        const focus=step.focus;
+        section.innerHTML=stepper(item.steps,current,end);
+        const values=Object.fromEntries(focus.filter(key=>key in physical).map(k=>[k,physical[k]]));
+        scene.update({...base,focus,visible:focus,values,highlight:true});
+        zoom.innerHTML=toothDetail(focus,values);
+        caption.innerHTML='На рисунке в этом шаге: '+focus.map(key=>math(symbol(key))).join(', ')+'.';
+        main.querySelectorAll('[data-given]').forEach(el=>el.classList.toggle('emphasized',focus.includes(el.dataset.given)));
+      };
+      const toggle=main.querySelector('.solution-toggle');
+      toggle.addEventListener('click',()=>{
+        section.hidden=!section.hidden;
+        toggle.setAttribute('aria-expanded',String(!section.hidden));
+        toggle.textContent=section.hidden?'Открыть пошаговое решение':'Свернуть решение';
+        if(!section.hidden) showStep();
+        else {
+          scene.update(base);
+          zoom.innerHTML=toothDetail(initial,item.given);
+          caption.textContent='Пунктир показывает делительные окружности. Размеры из условия отмечены на схеме.';
+          main.querySelectorAll('.givens .emphasized').forEach(el=>el.classList.remove('emphasized'));
+        }
+      });
+      section.addEventListener('click',event=>{
+        if(event.target.closest('[data-show-visual]')) {
+          main.querySelector('.visual-stack').scrollIntoView({block:'start'});
+          return;
+        }
+        const button=event.target.closest('[data-step]');
+        if(!button||button.disabled) return;
+        current=Number(button.dataset.step);
+        showStep();
+        section.querySelector('[aria-current="step"]').focus({preventScroll:true});
+      });
+      bindAnswer(main.querySelector('form'),labels,()=>{
+        if(!state.solved.includes(item.id)) state.solved.push(item.id);
+        const cell=main.querySelector('.number-cell[aria-current]');
+        cell.classList.add('solved');
+        cell.setAttribute('aria-label',taskShort(item)+', решено');
+        if(!cell.querySelector('span')) cell.append(document.createElement('span'));
+        save();
+      });
+    }
+  };
+}
+
+function lessonPage(id) {
+  const lesson=pick(lessons,id);
+  const i=lessons.indexOf(lesson);
+  const configs=[[30,120,3],[20,90,4],[32,60,3],[20,40,4],[23,57,4]];
+  const dimensions=configs[i], values=metrics(dimensions);
+  const [question, choices, correct, feedback]=lesson.test;
+  return {
+    html:`<div class="workbench">
+      <aside class="directory"><div class="side-head"><h2>Курс с нуля</h2></div>
+        ${lessons.map((l,index)=>directoryLink('learn',l,`<b>${index+1}.</b> ${l.title}`,l===lesson,state.lessonTests.includes(l.id))).join('')}
+        <a class="directory-link forward" href="#tasks">К задачам ${smallArrow}</a>
+      </aside>
+      <article class="work-body lesson">
+        <div class="page-meta"><span>Урок ${i+1} из ${lessons.length}</span><span>${lesson.time}</span></div>
+        <h1>${lesson.title}</h1>
+        <div class="task-grid">
+          <div class="lesson-text"><h2>${lesson.question}</h2><p>${lesson.intro}</p><p>${lesson.observation}</p>
+            ${formula(lesson.formula)}
+            <section class="worked-example"><h3>На числах</h3><p>${lesson.example}</p></section>
+          </div>
+          <div class="visual-stack">${stageShell('Смотри и проверяй',{extra:toothDetail(lesson.focus,values)})}</div>
+        </div>
+        <section class="knowledge"><h2>Проверь себя</h2><p>${question}</p><div class="choices">${choices.map((c,k)=>`<button type="button" class="button outline" data-choice="${k}">${c}</button>`).join('')}</div><p class="answer-status" role="status"></p></section>
+        <p class="source-note">По материалам курса · ${lesson.sources}</p>
+        <div class="pagination"><a class="button outline" href="#tasks/${lesson.practice}">Решить связанную задачу</a>
+        <a class="button primary" href="${i+1<lessons.length?'#learn/'+lessons[i+1].id:'#transmissions'}">${i+1<lessons.length?'Следующий урок':'Перейти к части 2'} →</a></div>
+      </article>
+    </div>`,
+    mount:()=>{
+      setupStage('pair',{dimensions,focus:lesson.focus,visible:lesson.focus,values,highlight:false});
+      const status=main.querySelector('.knowledge .answer-status');
+      main.querySelector('.choices').addEventListener('click',event=>{
+        const button=event.target.closest('[data-choice]');
+        if(!button) return;
+        const success=Number(button.dataset.choice)===correct;
+        status.textContent=`${success?'Верно.':'Попробуй ещё раз.'} ${feedback}`;
+        status.dataset.result=success?'correct':'wrong';
+        if(success&&!state.lessonTests.includes(lesson.id)) {
+          state.lessonTests.push(lesson.id);
+          const link=main.querySelector('.directory-link[aria-current]');
+          link.insertAdjacentHTML('beforeend','<span class="done-mark" aria-label="Пройдено">✓</span>');
+          save();
+        }
+      });
+    }
+  };
+}
+
+function transmissionPage(id) {
+  const item=pick(transmissions,id);
+  const fields=item.fields.map(([label,value,unit])=>({label,value,unit,accessible:label.startsWith('i')?'Передаточное отношение':'Частота вращения'}));
+  return {
+    html:`<div class="workbench">
+      <aside class="directory"><div class="side-head"><h2>Часть 2</h2></div>${transmissions.map(tr=>directoryLink('transmissions',tr,tr.short,tr===item,state.transmission.includes(tr.id))).join('')}
+      <a class="directory-link forward" href="#mock">Пробная КР ${smallArrow}</a></aside>
+      <article class="work-body">
+        <div class="page-meta"><span>Передаточные отношения</span><span>Учебный пример</span></div>
+        <h1>${item.title}</h1>
+        <div class="task-grid">
+          <section class="exercise"><p class="context">${item.input}</p><p><strong>${item.target}</strong></p>${answerForm(fields)}
+            <details class="hint"><summary>Подсказка</summary><p>${item.algebra[0].story}</p></details>
+            <div class="method-switch" aria-label="Способ решения"><button class="button outline" data-method="algebra" type="button" aria-pressed="false">Аналитически</button><button class="button outline" data-method="graphic" type="button" aria-pressed="false">Графически</button></div>
+            <section class="solution" id="trans-solution" hidden></section>
+          </section>
+          <div class="visual-stack"><section id="plan-wrap" class="plan-wrap" hidden><h2>Планы скоростей</h2><p>В плане линейных скоростей высота соответствует положению точки на линии центров. По горизонтали отложена скорость по касательной. В плане угловых скоростей параллельные переносы дают отрезки в общем масштабе.</p><div id="plan"></div></section>${stageShell('Кинематическая схема',{extra:`<p class="figure-caption">${item.id==='planet'?'Венец закреплён. A — контакт с солнцем, B — ось сателлита, C — контакт с венцом. Буквы перемещаются вместе с водилом.':'Пунктир показывает оси и делительные окружности. Буквы отмечают полюсы зацепления.'}</p>`})}</div>
+        </div>
+        <section class="ready"><h2>Что начертить на КР</h2><ol>
+            <li>Проведи линию центров и отложи начальные радиусы в масштабе. Отметь общие скорости в полюсах зацепления.</li>
+            <li>Соедини концы векторов скоростей с неподвижными центрами. Для подвижного сателлита используй скорости в двух точках его тела.</li>
+            <li>Из общего полюса проведи параллели линиям скоростей. Раздели подписанные отрезки, сохранив знак.</li>
+          </ol></section>
+        <p class="source-note">Метод по лекции «Графический анализ РМ» и конспекту планетарного механизма.</p>
+      </article></div>`,
+    mount:()=>{
+      setupStage(item.id,{lockCarrier:false,carrierFrame:false,labels:true});
+      const section=main.querySelector('#trans-solution');
+      const plan=main.querySelector('#plan');
+      const wrapper=main.querySelector('#plan-wrap');
+      const buttons=Array.from(main.querySelectorAll('[data-method]'));
+      let method=null,current=0;
+      const show=()=>{
+        section.hidden=false;
+        wrapper.hidden=method!=='graphic';
+        const steps=item[method];
+        const end=`<div class="solution-answer"><strong>Ответ</strong>${formula(item.result)}</div>`;
+        section.innerHTML=stepper(steps,current,end);
+        if(method==='graphic') plan.innerHTML=plans(item,steps[current].level);
+      };
+      buttons.forEach(button=>button.addEventListener('click',()=>{
+        const choice=button.dataset.method;
+        if(method===choice) return;
+        method=choice;
+        current=0;
+        buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+        show();
+      }));
+      section.addEventListener('click',event=>{
+        if(event.target.closest('[data-show-visual]')) {
+          main.querySelector('.visual-stack').scrollIntoView({block:'start'});
+          return;
+        }
+        const button=event.target.closest('[data-step]');
+        if(!button||button.disabled) return;
+        current=Number(button.dataset.step);
+        show();
+        section.querySelector('[aria-current="step"]').focus({preventScroll:true});
+      });
+      bindAnswer(main.querySelector('form'),fields,()=>{
+        if(!state.transmission.includes(item.id)) {
+          state.transmission.push(item.id);
+          main.querySelector('.directory-link[aria-current]').insertAdjacentHTML('beforeend','<span class="done-mark" aria-label="Пройдено">✓</span>');
+          save();
+        }
+      });
+    },
+  };
+}
+
+function labPage(id) {
+  const lab=pick(labs,id);
+  const pair=lab.id==='pair', planet=lab.id==='planet', cycloid=lab.id==='cycloid';
+  let dimensions=[20,40,4], carrierFrame=false, lockCarrier=false, inside=false, actionLine=false;
+  const controls=pair?`<label>Зубья колеса 1 <output id="z1-out">20</output><input aria-label="Зубья колеса 1" type="range" id="lab-z1" min="18" max="40" step="1" value="20"></label>
+    <label>Зубья колеса 2 <output id="z2-out">40</output><input aria-label="Зубья колеса 2" type="range" id="lab-z2" min="40" max="100" step="1" value="40"></label>
+    <label class="check-line"><input type="checkbox" id="lab-action"> Показать линию зацепления</label>`:
+    planet?`<label>Закреплённое звено<select id="lab-lock">${options([['ring','Венец 3'],['carrier','Водило H']],'ring')}</select></label>
+      <label>Система отсчёта<select id="lab-frame">${options([['ground','Стойка'],['carrier','Водило H']],'ground')}</select></label>`:
+    cycloid?`<label>Качение<select id="lab-cycloid">${options([['outside','Снаружи: эпициклоида'],['inside','Изнутри: гипоциклоида']],'outside')}</select></label>`:'';
+  const isTransmission=transmissions.some(t=>t.id===lab.id);
+  return {
+    html:`<div class="workbench">
+      <aside class="directory"><div class="side-head"><h2>Механизмы</h2></div>
+      ${labs.map(item=>directoryLink('lab',item,item.label,item===lab)).join('')}
+      <a class="directory-link forward" href="#transmissions"><span>Ко второй части</span>${smallArrow}</a></aside>
+      <article class="work-body lab">
+        <div class="page-meta"><span>Лаборатория механизмов</span></div><h1>${lab.title}</h1>
+        <div class="task-grid">
+          <div class="lesson-text"><p>${lab.text}</p>${formula(lab.formula)}<section class="worked-example"><h2>Что заметить</h2><p>${lab.observe}</p></section>
+            ${controls?`<div class="lab-controls">${controls}</div>`:''}
+            ${pair||planet?'<p class="lab-result" id="lab-result"></p>':''}
+            ${isTransmission?`<a class="button outline" href="#transmissions/${lab.id}">Разобрать задачу ${smallArrow}</a>`:''}
+          </div>
+          <div class="visual-stack">${stageShell('Движение звеньев',{extra:'<p class="figure-caption">Риски на шестернях помогают следить за направлением и скоростью вращения.</p>'})}</div>
+        </div>
+      </article>
+    </div>`,
+    mount:()=>{
+      const config=()=>({dimensions,focus:[],visible:['a','z1','z2','u'],values:metrics(dimensions),lineOfAction:actionLine,carrierFrame,lockCarrier,inside});
+      const scene=setupStage(lab.id,config());
+      const result=main.querySelector('#lab-result');
+      const updateResult=()=>{
+        if(pair) {
+          const v=metrics(dimensions);
+          result.innerHTML=math(`a = ${num(v.a)} мм · i[12] = −${num(v.u,3)} · u = ${num(v.u,3)}`);
+        }
+        if(planet) {
+          const ground=lockCarrier?[120,-240,-60,0]:[120,-120,0,40];
+          const readings=carrierFrame?ground.map(v=>v-ground[3]):ground;
+          result.innerHTML=math(readings.map((v,i)=>`n[${['1','2','3','H'][i]}] = ${v>0?'+':''}${v}`).join(' · ')+' об/мин');
+        }
+      };
+      const update=()=>{scene.update(config());updateResult();};
+      if(pair) {
+        ['z1','z2'].forEach((key,i)=>main.querySelector('#lab-'+key).addEventListener('input',event=>{
+          dimensions[i]=Number(event.target.value);
+          main.querySelector('#'+key+'-out').textContent=event.target.value;
+          update();
+        }));
+        main.querySelector('#lab-action').addEventListener('change',event=>{actionLine=event.target.checked;update();});
+      }
+      if(planet) {
+        main.querySelector('#lab-lock').addEventListener('change',event=>{lockCarrier=event.target.value==='carrier';update();});
+        main.querySelector('#lab-frame').addEventListener('change',event=>{carrierFrame=event.target.value==='carrier';update();});
+      }
+      if(cycloid) main.querySelector('#lab-cycloid').addEventListener('change',event=>{inside=event.target.value==='inside';update();});
+      updateResult();
+    },
+  };
+}
+
+const examDuration=90*60*1000;
+function examItems(mock) {
+  return [...mock.ids.map(id=>pick(tasks,id)),...transmissions.slice(0,2)];
+}
+function mockPage() {
+  const mock=state.mock;
+  const finished=mock?.finishedAt;
+  const items=mock?examItems(mock):[];
+  const question=(item,index)=>{
+    const t=index<5;
+    const fields=t?item.answers.map(a=>({...a,label:symbol(a.key),unit:mm(a.key)?'мм':''})):item.fields.map(([label,value,unit])=>({label,value,unit}));
+    const parts=t?Object.entries(item.given).map(([key,value])=>valuesText(key,value)).join(' · '):item.input;
+    const results=fields.map((field,i)=>grade(parseAnswer(mock.answers[`${index}-${i}`]??''),field));
+    const correct=results.every(r=>r==='correct'||r==='alternate');
+    return `<section class="exam-question">
+      <h3>${index+1}. ${t?'Найди '+fields.map(f=>math(f.label)).join(' и '):item.short}</h3><p>${parts}</p>
+      ${t?`<details class="hint"><summary>Схема колёс</summary><div class="exam-diagram">${diagram('pair',{dimensions:item.dimensions,focus:[],visible:Object.keys(item.given),values:item.given}).html}</div></details>`:`<p>${item.target}</p><div class="exam-diagram">${diagram(item.id,{labels:true}).html}</div>`}
+      <div class="answer-inputs">${fields.map((field,i)=>`<label class="answer-field"><span>${math(field.label)}${field.unit?`, ${field.unit}`:''}</span><input type="text" autocomplete="off" spellcheck="false" data-exam="${index}-${i}" value="${esc(mock.answers[`${index}-${i}`]??'')}"${finished?' readonly':''}></label>`).join('')}</div>
+      ${finished?`<p class="exam-feedback" data-result="${correct?'correct':'wrong'}">${correct?'Верно.':'Перепроверь.'} <a href="#${t?'tasks':'transmissions'}/${item.id}">Посмотреть решение ${smallArrow}</a></p>`:''}
+    </section>`;
+  };
+  const itemCorrect=(item,index)=>{
+    const targets=index<5?item.answers:item.fields.map(([,value])=>({value}));
+    return targets.every((target,j)=>['correct','alternate'].includes(grade(parseAnswer(mock.answers[`${index}-${j}`]??''),target)));
+  };
+  return {
+    html:`<article class="exam-layout"><div class="page-meta"><span>Подготовка на время</span></div><h1>Пробная контрольная</h1>
+      <p class="lede">Пять задач на параметры и две схемы на передаточное отношение. Для каждой схемы сначала выполни оба способа на бумаге, затем введи итоговые числа.</p>
+      ${!mock?`<div class="ready"><h2>90 минут</h2><p>Возьми 2–3 листа А4, ручку, карандаш, линейку, угольник и транспортир. На схемы оставь достаточно времени, чтобы начертить оба плана скоростей. Вариант собран для тренировки по опубликованному формату.</p><button class="button primary" data-start-exam type="button">Начать пробную КР</button></div>`:
+      `<div class="exam-toolbar">${finished?`<strong>Верно ${items.filter(itemCorrect).length} из 7</strong><button class="button outline" type="button" data-start-exam>Новый вариант</button>`:'<strong id="exam-clock" aria-label="Осталось времени"></strong><button class="button primary" type="button" data-finish-exam>Завершить и проверить</button>'}</div>
+      <h2>Часть 1. Параметры</h2><div class="exam-questions">${items.slice(0,5).map(question).join('')}</div>
+      <h2>Часть 2. Схемы</h2><div class="exam-questions">${items.slice(5).map((item,i)=>question(item,i+5)).join('')}</div>
+      ${finished?'<p class="note">Проверка оценивает ответы. Сверь ход аналитического решения и линии твоего чертежа по разборам.</p>':'<button class="button primary" type="button" data-finish-exam>Завершить и проверить</button>'}`}
+    </article>`,
+    mount:()=>{
+      main.querySelector('[data-start-exam]')?.addEventListener('click',()=>{
+        const cycles=['diameter','pitch','module','diameter','module'];
+        const ids=[];
+        for(const group of cycles) {
+          const available=tasks.filter(task=>task.group===group&&task.answers.length===1&&!ids.includes(task.id));
+          ids.push(available[Math.floor(Math.random()*available.length)].id);
+        }
+        state.mock={ids, startedAt:Date.now(), answers:{}, finishedAt:null};
+        save();
+        render(true);
+      });
+      if(!mock||finished) return;
+      const finish=()=>{
+        mock.finishedAt=Date.now();
+        save();
+        render(true);
+      };
+      const updateClock=()=>{
+        const remaining=Math.max(0,Math.ceil((mock.startedAt+examDuration-Date.now())/1000));
+        if(remaining===0) {queueMicrotask(finish);return;}
+        main.querySelector('#exam-clock').textContent=`${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`;
+      };
+      updateClock();
+      const timer=setInterval(updateClock,1000);
+      cleanup.push(()=>clearInterval(timer));
+      main.querySelectorAll('[data-finish-exam]').forEach(b=>b.addEventListener('click',finish));
+      main.querySelectorAll('[data-exam]').forEach(input=>input.addEventListener('input',()=>{
+        mock.answers[input.dataset.exam]=input.value;
+        save();
+      }));
+    }
+  };
+}
+
+function render(resetFocus=false) {
+  const hash=location.hash.slice(1);
+  if(hash==='main') {
+    main.focus();
+    return;
+  }
+  dispose();
+  const [route,id]=hash.split('/');
+  const pages={home,tasks:taskPage,learn:lessonPage,lab:labPage,transmissions:transmissionPage,mock:mockPage};
+  page=Object.hasOwn(pages,route)?route:'home';
+  const view=pages[page](id);
+  main.innerHTML=view.html;
+  document.querySelectorAll('[data-nav]').forEach(link=>{
+    if(link.dataset.nav===page||(page==='transmissions'&&link.dataset.nav==='tasks')) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  });
+  const title=main.querySelector('h1')?.textContent;
+  document.title=page==='home'?'Лаборатория зацепления':`${title} · Лаборатория зацепления`;
+  updateProgress();
+  view.mount();
+  if(resetFocus) {
+    window.scrollTo(0,0);
+    main.focus({preventScroll:true});
+  }
+}
+
+window.addEventListener('hashchange',()=>render(true));
+render();
