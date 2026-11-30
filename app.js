@@ -1,7 +1,9 @@
 import { tasks, groups, num, mm, symbol, symbols } from './content.js';
 import { lessons, labs, route } from './lessons.js';
 import { diagram, metrics, player, toothDetail } from './diagrams.js';
-import { transmissions, plans } from './transmission.js';
+import { transmissions, plans, planReference } from './transmission.js';
+import { classTransmissions } from './practice.js';
+import { graphicLesson, geometryMotion, bindGeometryMotion, scaleCard, syncScaleCard, paperDiameter } from './geometry.js';
 
 const main = document.querySelector('main');
 const storeKey = 'gear-lab-v1';
@@ -295,45 +297,126 @@ function lessonPage(id) {
 }
 
 function transmissionPage(id) {
-  const item=pick(transmissions,id);
-  const fields=item.fields.map(([label,value,unit])=>({label,value,unit,accessible:label.startsWith('i')?'Передаточное отношение':'Частота вращения'}));
+  const item=id&&id!=='geometry'?pick(transmissions,id):graphicLesson;
+  const intro=item===graphicLesson;
+  const classroom=classTransmissions.includes(item);
+  const fields=item.fields.map(([label,value,unit])=>({label,value,unit,accessible:
+    ({'i':'Передаточное отношение','a':'Межосевое расстояние','n':'Частота вращения','φ':'Угол поворота'}[label[0]]??label)}));
+  const otherCases=transmissions.filter(example=>!example.source);
+  const figureCaption=item.focusLegend?.join('. ') ??
+    (item.id==='planet'?'Венец закреплён. A — контакт с солнцем, B — ось сателлита, C — контакт с венцом.':
+      'Пунктир показывает оси и делительные окружности. Буквы отмечают полюсы зацепления.');
   return {
     html:`<div class="workbench">
-      <aside class="directory"><div class="side-head"><h2>Часть 2</h2></div>${transmissions.map(tr=>directoryLink('transmissions',tr,tr.short,tr===item,state.transmission.includes(tr.id))).join('')}
-      <a class="directory-link forward" href="#mock">Пробная КР ${smallArrow}</a></aside>
+      <aside class="directory transmission-directory">
+        <div class="side-head"><h2>Часть 2</h2></div>
+        ${directoryLink('transmissions',graphicLesson,graphicLesson.short,intro)}
+        ${otherCases.map(tr=>directoryLink('transmissions',tr,tr.short,tr===item,state.transmission.includes(tr.id))).join('')}
+        <details class="class-directory"${classroom&&!matchMedia('(max-width: 790px)').matches?' open':''}>
+          <summary>Задачи с практик <span>${classTransmissions.length}</span></summary>
+          ${classTransmissions.map(tr=>directoryLink('transmissions',tr,tr.short,tr===item,state.transmission.includes(tr.id))).join('')}
+        </details>
+        <a class="directory-link forward" href="#mock">Пробная КР ${smallArrow}</a>
+      </aside>
       <article class="work-body">
-        <div class="page-meta"><span>Передаточные отношения</span><span>Учебный пример</span></div>
+        <div class="page-meta"><span>Передаточные отношения</span><span>${intro?'Графический метод':classroom?'С практики':'Учебный пример'}</span></div>
         <h1>${item.title}</h1>
-        <div class="task-grid">
-          <section class="exercise"><p class="context">${item.input}</p><p><strong>${item.target}</strong></p>${answerForm(fields)}
-            <details class="hint"><summary>Подсказка</summary><p>${item.algebra[0].story}</p></details>
-            <div class="method-switch" aria-label="Способ решения"><button class="button outline" data-method="algebra" type="button" aria-pressed="false">Аналитически</button><button class="button outline" data-method="graphic" type="button" aria-pressed="false">Графически</button></div>
+        ${intro?`<div class="geo-brief">
+          <p>На чертеже встречаются три длины в миллиметрах. Они отвечают на разные вопросы.</p>
+          <dl><div><dt>Где точка</dt><dd>Радиусы и расстояния откладываем в масштабе схемы.</dd></div>
+          <div><dt>Как быстро точка движется</dt><dd>Длина стрелки задаёт масштаб линейных скоростей.</dd></div>
+          <div><dt>Как сравнить вращение</dt><dd>Общая высота от Π позволяет сравнить наклоны по отрезкам.</dd></div></dl>
+        </div>`:''}
+        <div class="task-grid transmission-grid">
+          <section class="exercise">
+            <p class="context">${item.input}</p><p><strong>${item.target}</strong></p>
+            ${intro?geometryMotion():`${answerForm(fields)}
+              <details class="hint"><summary>Подсказка</summary><p>${item.graphic[0].story}</p></details>
+              <div class="method-switch" aria-label="Способ решения"><button class="button outline" data-method="algebra" type="button" aria-pressed="false">Аналитически</button><button class="button outline" data-method="graphic" type="button" aria-pressed="false">Графически</button></div>`}
             <section class="solution" id="trans-solution" hidden></section>
           </section>
-          <div class="visual-stack"><section id="plan-wrap" class="plan-wrap" hidden><h2>Планы скоростей</h2><p>В плане линейных скоростей высота соответствует положению точки на линии центров. По горизонтали отложена скорость по касательной. В плане угловых скоростей параллельные переносы дают отрезки в общем масштабе.</p><div id="plan"></div></section>${stageShell('Кинематическая схема',{extra:`<p class="figure-caption">${item.id==='planet'?'Венец закреплён. A — контакт с солнцем, B — ось сателлита, C — контакт с венцом. Буквы перемещаются вместе с водилом.':'Пунктир показывает оси и делительные окружности. Буквы отмечают полюсы зацепления.'}</p>`})}</div>
+          <div class="visual-stack">
+            <section id="plan-wrap" class="plan-wrap" hidden>
+              <h2>Планы скоростей</h2>
+              <div class="geo-mobile-nav">
+                <button class="button outline" type="button" data-geo-prev aria-label="Предыдущий шаг">←</button>
+                <span data-geo-status></span>
+                <button class="button outline" type="button" data-geo-next aria-label="Следующий шаг">→</button>
+                <button class="button outline" type="button" data-geo-reading>К объяснению</button>
+              </div>
+              <p>На плане линейных скоростей по вертикали читаем положение точки, по горизонтали её скорость. На плане угловых скоростей измеряем отрезки от общего нуля.</p>
+              ${item.classScale?'<div data-paper-diagram></div>':''}
+              <div id="plan"></div>
+              ${scaleCard(item)}
+            </section>
+            ${stageShell('Кинематическая схема',{extra:`<p class="figure-caption">${figureCaption}</p>`})}
+          </div>
         </div>
-        <section class="ready"><h2>Что начертить на КР</h2><ol>
-            <li>Проведи линию центров и отложи начальные радиусы в масштабе. Отметь общие скорости в полюсах зацепления.</li>
-            <li>Соедини концы векторов скоростей с неподвижными центрами. Для подвижного сателлита используй скорости в двух точках его тела.</li>
-            <li>Из общего полюса проведи параллели линиям скоростей. Раздели подписанные отрезки, сохранив знак.</li>
-          </ol></section>
-        <p class="source-note">Метод по лекции «Графический анализ РМ» и конспекту планетарного механизма.</p>
+        ${intro?`<section class="ready geo-quiz"><h2>Проверь, что понял принцип</h2>
+          <p>Если для той же схемы уменьшить длину первой стрелки вдвое, что станет с передаточным отношением?</p>
+          <div class="actions"><button class="button outline" type="button" data-geo-quiz="same">Останется прежним</button>
+          <button class="button outline" type="button" data-geo-quiz="half">Уменьшится вдвое</button></div>
+          <p data-geo-quiz-result role="status"></p></section>
+          <div class="geo-links"><a class="button primary" href="#transmissions/class-158">№158 и 36 мм на доске ${smallArrow}</a>
+          <a class="button outline" href="#transmissions/class-156">№156 · водило и сателлит ${smallArrow}</a></div>`:
+        `<section class="ready"><h2>Что начертить на КР</h2><ol>
+          <li>Отложи радиусы и положения точек в одном масштабе. Определи неподвижные точки и полюсы зацепления.</li>
+          <li>Для каждого звена найди две известные скорости. Построй прямую через концы этих векторов. Точка неподвижной оси задаёт нулевой вектор.</li>
+          <li>Перенеси наклоны к одному полюсу. Раздели подписанные горизонтальные отрезки с учётом знаков.</li>
+        </ol><a class="plain-link" href="#transmissions/geometry">Почему работают эти три шага ${smallArrow}</a></section>`}
+        <p class="source-note">${item.source?esc(item.source)+'. Перерисовано для тренажёра.':'Метод по лекции «Графический анализ РМ» и записям с практик.'}</p>
       </article></div>`,
     mount:()=>{
-      setupStage(item.id,{lockCarrier:false,carrierFrame:false,labels:true});
+      setupStage(item.model??item.id,{lockCarrier:false,carrierFrame:false,labels:true,...item.modelOptions});
       const section=main.querySelector('#trans-solution');
       const plan=main.querySelector('#plan');
       const wrapper=main.querySelector('#plan-wrap');
+      const controls=wrapper.querySelector('[data-geo-controls]');
+      const paper=wrapper.querySelector('[data-paper-diagram]');
       const buttons=Array.from(main.querySelectorAll('[data-method]'));
-      let method=null,current=0;
+      const settings={height:item.polarHeight,arrow:planReference(item),paper:1,zero:null};
+      let method=intro?'graphic':null,current=0;
+      const draw=()=>{
+        if(method!=='graphic') return;
+        const level=item.graphic[current].level;
+        plan.innerHTML=plans(item,level,settings);
+        syncScaleCard(controls,item,level,settings);
+        if(paper) {
+          paper.hidden=level!==0&&settings.paper===1;
+          if(!paper.hidden) paper.innerHTML=paperDiameter(settings.paper);
+        }
+      };
       const show=()=>{
         section.hidden=false;
         wrapper.hidden=method!=='graphic';
         const steps=item[method];
         const end=`<div class="solution-answer"><strong>Ответ</strong>${formula(item.result)}</div>`;
         section.innerHTML=stepper(steps,current,end);
-        if(method==='graphic') plan.innerHTML=plans(item,steps[current].level);
+        wrapper.querySelector('[data-geo-prev]').disabled=current===0;
+        wrapper.querySelector('[data-geo-next]').disabled=current===steps.length-1;
+        wrapper.querySelector('[data-geo-status]').textContent=`Шаг ${current+1} из ${steps.length}`;
+        draw();
       };
+      for(const [which,delta] of [['prev',-1],['next',1]]) {
+        wrapper.querySelector(`[data-geo-${which}]`).addEventListener('click',()=>{
+          current+=delta;
+          show();
+        });
+      }
+      wrapper.querySelector('[data-geo-reading]').addEventListener('click',()=>{
+        section.scrollIntoView({block:'start'});
+        section.querySelector('[aria-current="step"]').focus({preventScroll:true});
+      });
+      ['height','arrow','paper'].forEach(key=>{
+        controls.querySelector(`[data-${key}]`)?.addEventListener('input',event=>{
+          settings[key]=Number(event.currentTarget.value);
+          draw();
+        });
+      });
+      controls.querySelector('[data-plan-zero]')?.addEventListener('change',event=>{
+        settings.zero=event.currentTarget.value||null;
+        draw();
+      });
       buttons.forEach(button=>button.addEventListener('click',()=>{
         const choice=button.dataset.method;
         if(method===choice) return;
@@ -353,6 +436,18 @@ function transmissionPage(id) {
         show();
         section.querySelector('[aria-current="step"]').focus({preventScroll:true});
       });
+      if(intro) {
+        cleanup.push(bindGeometryMotion(main.querySelector('.geo-motion')));
+        main.querySelectorAll('[data-geo-quiz]').forEach(button=>button.addEventListener('click',()=>{
+          const correct=button.dataset.geoQuiz==='same';
+          const result=main.querySelector('[data-geo-quiz-result]');
+          result.className=correct?'answer-ok':'answer-error';
+          result.textContent=correct?'Верно. Вдвое уменьшатся оба отрезка, которые делим друг на друга.':
+            'Проверь на последнем шаге. Сдвинь ползунок стрелки с 36 до 18 мм и посмотри на оба отрезка и их отношение.';
+        }));
+        show();
+        return;
+      }
       bindAnswer(main.querySelector('form'),fields,()=>{
         if(!state.transmission.includes(item.id)) {
           state.transmission.push(item.id);

@@ -159,7 +159,79 @@ export function toothDetail(visible,values) {
   return `<div class="tooth-detail">${svg(profile,'Увеличенный профиль зубьев с шагом и радиальными высотами',135)}</div>`;
 }
 
+function revertedModel() {
+  const scale=3, center=294, y1=88, y2=265;
+  const wheels=[
+    [20,center-30*scale,y1,'1','blue',0,1],[40,center,y1,'2','teal',Math.PI-Math.PI/40,-1/2],
+    [45,center-30*scale,y2,'3','ochre',0,1/6],[15,center,y2,'2′','teal',Math.PI-Math.PI/15,-1/2],
+  ];
+  let body=centerline(130,y1,459,y1)+centerline(130,y2,459,y2)+centerline(center,y1,center,y2);
+  body+=wheels.map(([z,x,y,id,kind,phase])=>wheel({z,x,y,id,kind,phase,r:z*scale/2})).join('');
+  for(const [x,y,name] of [[center-20*scale,y1,'A'],[center-7.5*scale,y2,'B']]) {
+    body+=circle(x,y,4,'contact')+label(x,y+21,name);
+  }
+  body+=label(center+14,175,'Один вал 2–2′','draft-label','start');
+  body+=label(465,91,'Ступень 1','draft-label','start')+label(465,268,'Ступень 2','draft-label','start');
+  return {html:svg(body,'Две проекции соосной двухступенчатой передачи'),moving:wheels.map(([, , , id,,phase,rate])=>[id,rate,phase])};
+}
+
+function davidModel(opt) {
+  const {pairs,internal=false,ids=['1','2','3','2′'],rates,prefix=false}=opt;
+  const x1=160,x3=480,y=166;
+  const scale=internal?112/Math.max(...pairs.flat()):140/Math.max(...pairs.map(([central,planet])=>central+2*planet));
+  const phase=[0,0,0,0];
+  const wheelSpeeds=[rates[0],rates[2]-rates[3],rates[1],rates[2]-rates[3]];
+  let body='';
+  const orbits=[];
+  for(const [i,[zCentral,zSatellite]] of pairs.entries()) {
+    const center=i===0?x1:x3;
+    const rCentral=zCentral*scale, rSatellite=zSatellite*scale;
+    const offset=internal?rCentral-rSatellite:rCentral+rSatellite;
+    const centerId=ids[i*2],satelliteId=ids[i*2+1];
+    const satellitePhase=internal?Math.PI/zSatellite:Math.PI-Math.PI/zSatellite;
+    phase[i*2+1]=satellitePhase;
+    body+=centerline(center-130,y,center+135,y);
+    body+=wheel({z:zCentral,r:rCentral,x:center,y,id:centerId,kind:i===0?'blue':'ochre',internal});
+    body+=`<g data-orbit="true"><path class="carrier" d="M${center} ${y}h${offset}"/>
+      ${wheel({z:zSatellite,r:rSatellite,x:center+offset,y,id:satelliteId,kind:'teal',phase:satellitePhase})}
+      ${circle(center+rCentral,y,4,'contact')}
+      <g data-upright="${center+rCentral} ${y+24}">${label(center+rCentral,y+24,i===0?'A':'C')}</g>
+      <g data-upright="${center+offset} ${y-22}">${label(center+offset,y-22,'B')}</g></g>`;
+    if(internal) body+=label(center,42,`Венец ${centerId}`);
+    orbits.push([center,y,rates[3]]);
+  }
+  body+=label(160,318,`Пара ${ids[0]}–${ids[1]}`)+label(480,318,`Пара ${ids[2]}–${ids[3]}`);
+  body+=label(320,348,'Две проекции блока сателлитов на водиле H');
+  const moving=ids.map((id,i)=>[id,wheelSpeeds[i],phase[i]]);
+  if(prefix) {
+    const y2=428, z=70,r=34;
+    body+=wheel({z,r,x:272,y:y2,id:'1',kind:'blue'});
+    body+=wheel({z,r,x:340,y:y2,id:'2',kind:'violet',phase:Math.PI-Math.PI/z});
+    body+=label(407,y2+4,'2 на валу H','draft-label','start');
+    moving.push(['1',1,0],['2',rates[3],Math.PI-Math.PI/z]);
+  }
+  return {html:svg(body,'Планетарный редуктор с двумя проекциями блока сателлитов',prefix?482:365),moving,orbits};
+}
+
+function dialModel() {
+  const x=245,y=177,r=104,small=r/5, offset=r+small;
+  const phase=Math.PI-Math.PI/20;
+  const body=wheel({z:100,r,x,y,id:'a',kind:'blue'})+
+    `<g data-orbit="true"><path class="carrier" d="M${x} ${y}h${offset+31}"/>
+    ${wheel({z:20,r:small,x:x+offset,y,id:'g',kind:'teal',phase})}
+    ${circle(x+r,y,4,'contact')}
+    <g data-upright="${x+offset+34} ${y}">${label(x+offset+34,y+4,'H')}</g></g>`+
+    label(277,311,'Колесо a закреплено')+
+    '<text x="320" y="338" text-anchor="middle" class="draft-label" data-dial-angle></text>';
+  return {html:svg(body,'Колесо g катится по неподвижному колесу, поворачивая стрелку H'),
+    moving:[['a',0,0],['g',5/6,phase]],orbit:[x,y,1/6],timeScale:2*Math.PI/12,
+    custom:(plot,t)=>{plot.querySelector('[data-dial-angle]').textContent=`Рукоятка ${num(30*t,1)}° · Стрелка ${num(5*t,1)}°`;}};
+}
+
 function mechanismModel(type, opt) {
+  if(type==='reverted') return revertedModel();
+  if(type==='david') return davidModel(opt);
+  if(type==='dial') return dialModel();
   if (type==='row') {
     const y=170, z=[20,30,40], x=[107,237,419], r=z.map(n=>n*2.6);
     const phase=[0,Math.PI-Math.PI/30,0];
@@ -185,22 +257,24 @@ function mechanismModel(type, opt) {
   }
   if(type==='internal'||type==='mixed'||type==='planet'){
     const isPlanet=type==='planet', isInternal=type==='internal', x=306,y=175,r=137;
-    const [zs,zp,zr]=isPlanet?[36,18,72]:isInternal?[0,22,60]:[20,20,60];
+    const [zs,zp,zr]=isPlanet?(opt.teeth??[36,18,72]):isInternal?[0,22,60]:[20,20,60];
+    const sunFixed=isPlanet&&opt.sunFixed;
+    const sun=Number(!sunFixed);
     const rs=r*zs/zr,rp=r*zp/zr,arm=isInternal?r-rp:rs+rp, xp=x+arm;
     const ps=Math.PI/(zs||1), pp=isInternal?Math.PI/zp:0, pr=isInternal?0:Math.PI/zr;
-    const h=isPlanet&&!opt.lockCarrier?1/3:0;
-    const ring=isInternal?zp/zr:isPlanet&&opt.lockCarrier?-0.5:type==='mixed'?-1/3:0;
-    const pin=isInternal?1:h-zs/zp*(1-h);
+    const h=isPlanet&&!opt.lockCarrier?(sunFixed?zr:zs)/(zs+zr):0;
+    const ring=isInternal?zp/zr:sunFixed?1:isPlanet&&opt.lockCarrier?-zs/zr:type==='mixed'?-1/3:0;
+    const pin=isInternal?1:h-zs/zp*(sun-h);
     const frame=isPlanet&&opt.carrierFrame?h:0;
     let body=centerline(116,y,500,y);
     body+=wheel({z:zr,r,x,y,id:'ring',kind:'ochre',internal:true,phase:pr});
-    body+=label(612,40,isInternal?'венец 2':isPlanet&&!opt.lockCarrier&&!frame?'венец 3 закреплён':'венец 3','draft-label','end');
-    if (zs) body+=wheel({z:zs,r:rs,x,y,id:1,phase:ps});
+    body+=label(612,40,isInternal?'Венец 2':sunFixed?'Венец 1 · солнце 3 закреплено':isPlanet&&!opt.lockCarrier&&!frame?'Венец 3 закреплён':'Венец 3','draft-label','end');
+    if (zs) body+=wheel({z:zs,r:rs,x,y,id:sunFixed?3:1,phase:ps});
     body+=`<g data-orbit transform="rotate(0 ${x} ${y})">`;
     if (isPlanet) body+=`<path d="M${x} ${y}H${xp}" class="carrier"/>`;
     body+=wheel({z:zp,r:rp,x:xp,y,id:isInternal?1:2,kind:'teal',phase:pp});
-    if (isPlanet) {
-      const names = [['H',x+arm*.55,y-14]];
+    if (isPlanet||type==='mixed'&&opt.labels) {
+      const names = isPlanet?[['H',x+arm*.55,y-14]]:[];
       if(opt.labels) names.push(['A',x+rs,y+24],['B',xp,y-15],['C',x+r,y+24]);
       body+=names.map(([name,lx,ly])=>`<g data-upright="${lx} ${ly}">${label(lx,ly,name,'draft-label')}</g>`).join('');
     }
@@ -211,7 +285,7 @@ function mechanismModel(type, opt) {
     if(isPlanet&&opt.labels) body+=label(x-12,y+20,'O');
     if (isPlanet) body+=label(31,52,frame?'Вид из водила':'Вид со стойки','draft-label','start');
     const moving = isInternal ? [[1,1,pp],['ring',ring,pr]] :
-      [[1,1-frame,ps],[2,pin-h,pp],['ring',ring-frame,pr]];
+      [[sunFixed?3:1,sun-frame,ps],[2,pin-h,pp],['ring',ring-frame,pr]];
     return { html:svg(body,'Венец и колесо с внутренним зацеплением'), moving, orbit:[x,y,h-frame] };
   }
   return null;
@@ -288,12 +362,11 @@ export function player(root, type, config) {
   const timer = root.querySelector('.clock');
   const play = root.querySelector('[data-play]');
   let rate=1,time=config.time??0,raf=null,previous=null,model;
-  let wheels=[],orbit=null,uprights=[];
+  let wheels=[],orbits=[];
   const paint = () => {
-    const base=time*.87;
+    const base=time*(model.timeScale??.87);
     wheels.forEach(([node,ratio,phase]) => node.setAttribute('transform',`rotate(${(phase+ratio*base)*180/Math.PI})`));
-    if(orbit) {
-      const [x,y,ratio]=model.orbit;
+    for (const [orbit,[x,y,ratio],uprights] of orbits) {
       const angle=ratio*base*180/Math.PI;
       orbit.setAttribute('transform',`rotate(${angle} ${x} ${y})`);
       uprights.forEach(node=>node.setAttribute('transform',`rotate(${-angle} ${node.dataset.upright})`));
@@ -306,8 +379,9 @@ export function player(root, type, config) {
     model=diagram(type,opts);
     plot.innerHTML=model.html;
     wheels=model.moving.map(([id,ratio,phase])=>[plot.querySelector(`[data-rot="${id}"]`),ratio,phase]);
-    orbit=plot.querySelector('[data-orbit]');
-    uprights=Array.from(orbit?.querySelectorAll('[data-upright]')??[]);
+    const positions=model.orbits??(model.orbit?[model.orbit]:[]);
+    orbits=Array.from(plot.querySelectorAll('[data-orbit]'),(node,index)=>
+      [node,positions[index],Array.from(node.querySelectorAll('[data-upright]'))]);
     paint();
   };
   function stop() {
