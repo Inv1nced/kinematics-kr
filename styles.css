@@ -385,3 +385,57 @@ input[type=range],input[type=checkbox] { accent-color: var(--accent); }
   .geo-mobile-nav .button { min-height: 44px; min-width: 44px; font-size: .79rem; }
   .geo-mobile-nav span { font-size: .8rem; color: var(--muted); }
 }
+
+.transmission-views { container-type: inline-size; }
+.transmission-pair { display: grid; gap: 12px; align-items: start; }
+@container (min-width: 570px) {
+  .transmission-pair { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .transmission-pair > [data-stage] .draft-label { font-size: 21px; }
+  .transmission-pair > [data-stage] .hub-id { font-size: 19px; }
+}
+@container (max-width: 400px) {
+  .transmission-pair > [data-stage] .draft-label { font-size: 20px; }
+}
+.axial { --ax-paper: #f8fbff; --ax-ink: #203856; background: var(--ax-paper); }
+.axial-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  background: white;
+  border-bottom: 1px solid #cdddf5;
+}
+.axial-controls .button { font-size: .76rem; min-height: 40px; padding: 4px 8px; }
+.axial-controls .button.outline[aria-pressed=true] { color: #fff; background: var(--accent); border-color: var(--accent); }
+.axial-drawing { display: block; width: 100%; max-width: 380px; height: auto; margin: 0 auto; }
+.axial svg { color: var(--ax-ink); }
+.axial svg :is(line,path,rect) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.axial svg text { fill: currentColor; font: 700 15px system-ui,sans-serif; }
+.axial svg circle { fill: currentColor; }
+.axial .ax-in { color: #204ba1; }
+.axial .ax-out { color: #924117; }
+.axial .ax-sat { color: #205f66; }
+.axial .ax-h { color: #654099; }
+.axial svg .ax-shaft,.axial svg .ax-h :is(line,path) { stroke-width: 3.1; }
+.axial svg .ax-guide { color: #7b8da7; stroke-width: 1; stroke-dasharray: 4 4; }
+.axial .ax-point { color: var(--ax-ink); }
+.axial .ax-point rect { fill: var(--ax-paper); stroke: none; }
+.axial .ax-point :is(line,path) { stroke-width: 1; }
+.axial .ax-point text { font-size: 14px; }
+.axial .ax-pivot { stroke: var(--ax-paper); stroke-width: 1; }
+.axial-plain { --ax-paper: #fff; --ax-ink: #181818; }
+.axial-plain .axial-drawing :is(.ax-in,.ax-out,.ax-sat,.ax-h) { color: inherit; }
+.axial-plain .axial-drawing :is(.ax-shaft,.ax-h :is(line,path)) { stroke-width: 2; }
+.axial-plain .axial-drawing .ax-point,.axial-plain > .figure-caption { display: none; }
+.ax-motion { background: white; border-top: 1px solid #cdddf5; font-size: .8rem; }
+.ax-motion summary { cursor: pointer; padding: 9px 12px; font-weight: 740; min-height: 40px; }
+.ax-motion svg { display: block; width: 100%; max-width: 365px; margin: 0 auto; }
+.ax-motion p { margin: 0; padding: 0 12px 10px; color: #365375; line-height: 1.45; }
+.ax-time { display: grid; gap: 1px; padding: 0 12px 4px; font-weight: 700; }
+.ax-time input { width: 100%; min-height: 40px; margin: 0; }

@@ -356,7 +356,7 @@ export function diagram(type, opts) {
   return mechanismModel(type,opts);
 }
 
-export function player(root, type, config) {
+export function player(root, type, config, onOrbitFrame) {
   const plot = root.querySelector('.plot');
   const seek = root.querySelector('input[type="range"]');
   const timer = root.querySelector('.clock');
@@ -371,6 +371,7 @@ export function player(root, type, config) {
       orbit.setAttribute('transform',`rotate(${angle} ${x} ${y})`);
       uprights.forEach(node=>node.setAttribute('transform',`rotate(${-angle} ${node.dataset.upright})`));
     }
+    if(onOrbitFrame&&orbits.length) onOrbitFrame(orbits[0][1][2]*base,time);
     model.custom?.(plot,time);
     seek.value=time;
     timer.textContent=num(time,1)+' с';

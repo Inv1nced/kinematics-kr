@@ -3,6 +3,7 @@ import { lessons, labs, route } from './lessons.js';
 import { diagram, metrics, player, toothDetail } from './diagrams.js';
 import { transmissions, plans, planReference } from './transmission.js';
 import { classTransmissions } from './practice.js';
+import { axialView, bindAxial } from './axial.js';
 import { graphicLesson, geometryMotion, bindGeometryMotion, scaleCard, syncScaleCard, paperDiameter } from './geometry.js';
 
 const main = document.querySelector('main');
@@ -41,9 +42,9 @@ function updateProgress() {
   if(local) local.textContent=`${count} из ${tasks.length} решено`;
 }
 
-function setupStage(type, cfg) {
+function setupStage(type, cfg, onOrbitFrame) {
   const root=main.querySelector('[data-stage]');
-  const scene=player(root,type,cfg);
+  const scene=player(root,type,cfg,onOrbitFrame);
   cleanup.push(scene.destroy);
   return scene;
 }
@@ -349,7 +350,12 @@ function transmissionPage(id) {
               <div id="plan"></div>
               ${scaleCard(item)}
             </section>
-            ${stageShell('Кинематическая схема',{extra:`<p class="figure-caption">${figureCaption}</p>`})}
+            <div class="transmission-views">
+              <div class="transmission-pair">
+                ${stageShell('Шестерни · вид вдоль валов',{extra:`<p class="figure-caption">${figureCaption}</p>`})}
+                ${axialView(item)}
+              </div>
+            </div>
           </div>
         </div>
         ${intro?`<section class="ready geo-quiz"><h2>Проверь, что понял принцип</h2>
@@ -367,7 +373,8 @@ function transmissionPage(id) {
         <p class="source-note">${item.source?esc(item.source)+'. Перерисовано для тренажёра.':'Метод по лекции «Графический анализ РМ» и записям с практик.'}</p>
       </article></div>`,
     mount:()=>{
-      setupStage(item.model??item.id,{lockCarrier:false,carrierFrame:false,labels:true,...item.modelOptions});
+      const onOrbitFrame=bindAxial(main.querySelector('[data-axial]'),main.querySelector('[data-stage] .timeline input'));
+      setupStage(item.model??item.id,{lockCarrier:false,carrierFrame:false,labels:true,...item.modelOptions},onOrbitFrame);
       const section=main.querySelector('#trans-solution');
       const plan=main.querySelector('#plan');
       const wrapper=main.querySelector('#plan-wrap');
