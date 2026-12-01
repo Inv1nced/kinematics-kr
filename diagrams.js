@@ -7,6 +7,7 @@ const polar = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
 const point = ([x,y]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
 const centerline = (x1,y1,x2,y2) => `<path class="centerline" d="M${x1} ${y1}L${x2} ${y2}"/>`;
 const circle = (x,y,r,cls) => `<circle cx="${x}" cy="${y}" r="${r}" class="${cls}"/>`;
+const schemePart = (id,body) => `<g data-scheme="${id}">${body}</g>`;
 const label = (x,y,content,cls = 'draft-label', anchor = 'middle') =>
   `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${content}</text>`;
 const dim = (x1,y1,x2,y2,cls = '') =>
@@ -43,11 +44,11 @@ function toothProfile(z, r, internal) {
   return path;
 }
 
-function wheel({z,r,x,y,id,kind = 'blue',internal = false,phase = 0, quiet = false}) {
+function wheel({z,r,x,y,id,kind = 'blue',internal = false,phase = 0, quiet = false, schemeId=id}) {
   const mark = internal ? r + 12 : r * 0.72;
   const body = internal ? `M${r+19} 0a${r+19} ${r+19} 0 1 0 ${-2*(r+19)} 0
     a${r+19} ${r+19} 0 1 0 ${2*(r+19)} 0Z ${toothProfile(z,r,true)}` : toothProfile(z,r,false);
-  return `<g class="wheel ${kind}${quiet?' quiet':''}" transform="translate(${x} ${y})">
+  return `<g class="wheel ${kind}${quiet?' quiet':''}" data-scheme="${schemeId}" transform="translate(${x} ${y})">
     <g data-rot="${id}" transform="rotate(${phase * 180 / Math.PI})">
       <path class="wheel-body" fill-rule="evenodd" d="${body}"/>
       ${internal?'':circle(0,0,r*.64,'inner-wheel')+circle(0,0,r*.46,'inner-wheel faint')}
@@ -241,14 +242,14 @@ function mechanismModel(type, opt) {
       {z:z4,x:right,y,id:4,kind:'ochre',phase:Math.PI/z4,internal:true},
       {z:z3,x:right+offset,y,id:3,kind:'teal',phase:0},
     ];
-    let body=centerline(38,y,267,y)+centerline(309,y,599,y);
+    let body=schemePart('O',centerline(38,y,267,y)+centerline(309,y,599,y));
     body+=wheels.map(w=>wheel({...w,r:w.z*k})).join('');
     for (const [px,name] of [[left+z1*k,'A'],[right+z4*k,'C']]) {
-      body+=circle(px,y,4,'contact')+label(px,y+23,name);
+      body+=schemePart(name,circle(px,y,4,'contact')+label(px,y+23,name));
     }
     body+=label(right,y+z4*k+16,'4','hub-id')+
       label(151,290,'Первая ступень · 1–2')+label(448,290,'Вторая ступень · 3–4')+
-      label(320,322,'Колёса 2 и 3 на одном валу');
+      schemePart('shaft',label(320,322,'Колёса 2 и 3 на одном валу'));
     const rates={1:1,2:-z1/z2,3:-z1/z2,4:-z1*z3/(z2*z4)};
     return {html:svg(body,'Внешняя пара 1–2 и внутренняя пара 3–4 на общем валу',342),
       moving:wheels.map(({id,phase})=>[id,rates[id],phase])};
@@ -290,23 +291,22 @@ function mechanismModel(type, opt) {
     const pin=isInternal?1:h-zs/zp*(sun-h);
     const frame=isPlanet&&opt.carrierFrame?h:0;
     let body=centerline(116,y,500,y);
-    body+=wheel({z:zr,r,x,y,id:'ring',kind:'ochre',internal:true,phase:pr});
+    body+=wheel({z:zr,r,x,y,id:'ring',schemeId:isInternal?2:sunFixed?1:3,kind:'ochre',internal:true,phase:pr});
     body+=label(612,40,isInternal?'Венец 2':sunFixed?'Венец 1 · солнце 3 закреплено':
       inputRates?'Венец 3 вращается':isPlanet&&!opt.lockCarrier&&!frame?'Венец 3 закреплён':'Венец 3','draft-label','end');
     if (zs) body+=wheel({z:zs,r:rs,x,y,id:sunFixed?3:1,phase:ps});
     body+=`<g data-orbit transform="rotate(0 ${x} ${y})">`;
-    if (isPlanet) body+=`<path d="M${x} ${y}H${xp}" class="carrier"/>`;
+    if (isPlanet) body+=schemePart('H',`<path d="M${x} ${y}H${xp}" class="carrier"/>`);
     body+=wheel({z:zp,r:rp,x:xp,y,id:isInternal?1:2,kind:'teal',phase:pp});
     if (isPlanet||type==='mixed'&&opt.labels) {
       const names = isPlanet?[['H',x+arm*.55,y-14]]:[];
       if(opt.labels) names.push(['A',x+rs,y+24],['B',xp,y-15],['C',x+r,y+24]);
-      body+=names.map(([name,lx,ly])=>`<g data-upright="${lx} ${ly}">${label(lx,ly,name,'draft-label')}</g>`).join('');
+      body+=names.map(([name,lx,ly])=>`<g data-upright="${lx} ${ly}" data-scheme="${name}">${label(lx,ly,name,'draft-label')}</g>`).join('');
     }
-    body+=circle(x+r,y,4,'contact');
-    if (zs) body+=circle(x+rs,y,4,'contact');
+    body+=schemePart('C',circle(x+r,y,4,'contact'));
+    if (zs) body+=schemePart('A',circle(x+rs,y,4,'contact'));
     body+='</g>';
-    body+=circle(x,y,2.5,'contact axis-dot');
-    if(isPlanet&&opt.labels) body+=label(x-12,y+20,'O');
+    body+=schemePart('O',circle(x,y,2.5,'contact axis-dot')+(isPlanet&&opt.labels?label(x-12,y+20,'O'):''));
     if (isPlanet) body+=label(31,52,frame?'Вид из водила':'Вид со стойки','draft-label','start');
     const moving = isInternal ? [[1,1,pp],['ring',ring,pr]] :
       [[sunFixed?3:1,sun-frame,ps],[2,pin-h,pp],['ring',ring-frame,pr]];
@@ -442,5 +442,5 @@ export function player(root, type, config, onOrbitFrame) {
     paint();
   });
   root.querySelector('[data-speed]').addEventListener('change',(event)=>{rate=Number(event.target.value);});
-  return { update:mount, destroy:()=>{stop();document.removeEventListener('visibilitychange',pauseWhenHidden);} };
+  return { update:mount, pause:stop, destroy:()=>{stop();document.removeEventListener('visibilitychange',pauseWhenHidden);} };
 }

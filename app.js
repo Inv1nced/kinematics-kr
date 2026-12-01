@@ -4,6 +4,7 @@ import { diagram, metrics, player, toothDetail } from './diagrams.js';
 import { transmissions, examPractice, plans, planReference } from './transmission.js';
 import { classTransmissions } from './practice.js';
 import { axialView, bindAxial } from './axial.js';
+import { courseLessons } from './course.js';
 import { graphicLesson, geometryMotion, bindGeometryMotion, scaleCard, syncScaleCard, paperDiameter } from './geometry.js';
 
 const main = document.querySelector('main');
@@ -146,7 +147,7 @@ function bindAnswer(form, fields, onSuccess) {
   });
 }
 
-function stepper(steps, step, final = null) {
+function stepper(steps, step, final = null, nextLink = '') {
   const end=steps.length-1;
   const current=steps[step];
   return `<div class="stepper-head"><div class="step-chips" aria-label="Номера шагов">${steps.map((_,i)=>`<button type="button" data-step="${i}"${i===step?' aria-current="step"':''} aria-label="Шаг ${i+1}">${i+1}</button>`).join('')}</div><span>Шаг ${step+1} из ${steps.length}</span></div>
@@ -154,7 +155,7 @@ function stepper(steps, step, final = null) {
     <button type="button" class="visual-jump" data-show-visual>Посмотреть на схеме ↗</button>
     ${step===end&&final?final:''}</div>
     <div class="step-controls"><button class="button outline" type="button" data-step="${step-1}"${step===0?' disabled':''}>← Назад</button>
-    <button class="button primary" type="button" data-step="${step+1}"${step===end?' disabled':''}>Следующий шаг →</button></div>`;
+    ${step===end&&nextLink?nextLink:`<button class="button primary" type="button" data-step="${step+1}"${step===end?' disabled':''}>Следующий шаг →</button>`}</div>`;
 }
 
 function practiceStep(item,index,completed) {
@@ -336,6 +337,7 @@ function transmissionPage(id) {
     html:`<div class="workbench">
       <aside class="directory transmission-directory">
         <div class="side-head"><h2>Часть 2</h2></div>
+        <a class="directory-link course-entry" href="#course">Мини-курс по решению задач ${smallArrow}</a>
         ${directoryLink('transmissions',graphicLesson,graphicLesson.short,intro)}
         ${otherCases.map(tr=>directoryLink('transmissions',tr,tr.short,tr===item,state.transmission.includes(tr.id))).join('')}
         <details class="class-directory" open>
@@ -352,6 +354,7 @@ function transmissionPage(id) {
         <div class="page-meta"><span>Передаточные отношения</span><span>${intro?'Графический метод':classroom?'С практики':authored?'Авторская задача':'Учебный пример'}</span></div>
         <h1>${item.title}</h1>
         ${intro?`<div class="geo-brief">
+          <a class="plain-link" href="#course">Начать мини-курс с аналитического метода ${smallArrow}</a>
           <p>На чертеже встречаются три длины в миллиметрах. Они отвечают на разные вопросы.</p>
           <dl><div><dt>Где точка</dt><dd>Радиусы и расстояния откладываем в масштабе схемы.</dd></div>
           <div><dt>Как быстро точка движется</dt><dd>Длина стрелки задаёт масштаб линейных скоростей.</dd></div>
@@ -526,6 +529,129 @@ function transmissionPage(id) {
   };
 }
 
+function coursePage(id) {
+  const lesson=pick(courseLessons,id);
+  const {example,steps,check}=lesson;
+  const number=courseLessons.indexOf(lesson)+1;
+  const next=courseLessons[number];
+  const graphical=lesson.method==='Графически';
+  const canChangeFrame=!graphical&&example.model==='planet';
+  const nextLink=`<a class="button primary" href="#${next?'course/'+next.id:'transmissions/class-160'}">${next?'Следующий урок':'Решить №160 самостоятельно'} →</a>`;
+  const solved=()=>state.lessonTests.includes(lesson.id);
+  const quiz=()=>`<section class="course-check">
+    <h4>Проверь себя</h4><p>${check.prompt}</p>
+    <div class="choices">${check.choices.map((choice,i)=>`<button class="button outline" type="button" data-course-choice="${i}">${choice}</button>`).join('')}</div>
+    <p class="answer-status" role="status"${solved()?' data-result="correct"':''}>${solved()?check.feedback:''}</p>
+  </section>`;
+  return {
+    html:`<div class="workbench">
+      <aside class="directory course-directory">
+        <div class="side-head"><h2>Мини-курс</h2></div>
+        ${courseLessons.map((item,i)=>directoryLink('course',item,`<b>${i+1}.</b> ${item.method} · ${item.short}`,item===lesson,state.lessonTests.includes(item.id))).join('')}
+        <a class="directory-link forward" href="#transmissions">К задачам ${smallArrow}</a>
+      </aside>
+      <article class="work-body course">
+        <div class="page-meta"><span>Урок ${number} из ${courseLessons.length}</span><span>${lesson.method}</span></div>
+        <h1>${lesson.title}</h1>
+        <p class="context">${lesson.goal}</p>
+        <details class="hint course-condition"><summary>Условие задачи</summary><p>${example.input}</p><p><strong>${example.target}</strong></p></details>
+        <div class="task-grid course-grid">
+          <section class="solution course-steps" aria-label="Шаги урока"></section>
+          <section class="course-visuals" aria-label="Схема и построение">
+            <div class="course-cue"><strong>На схеме</strong><p data-course-cue aria-live="polite"></p></div>
+            <div class="course-diagram-grid${graphical?' with-plan':''}">
+              <div class="course-views">
+                <div class="method-switch" role="group" aria-label="Вид схемы">
+                  <button class="button outline" type="button" data-course-view="side" aria-pressed="true">Вид сбоку</button>
+                  <button class="button outline" type="button" data-course-view="motion" aria-pressed="false">Анимация</button>
+                </div>
+                <div data-course-panel="side">${axialView(example)}</div>
+                <div data-course-panel="motion" hidden>
+                  ${canChangeFrame?`<button type="button" class="button outline course-frame" data-course-frame aria-pressed="false">Вид с водила</button>`:''}
+                  ${stageShell('Шестерни · вид вдоль валов')}
+                </div>
+              </div>
+              ${graphical?'<div class="course-plan" data-course-plan></div>':''}
+            </div>
+            <div class="course-return"><button class="button outline" type="button" data-course-return>К объяснению ↑</button></div>
+          </section>
+        </div>
+        <div class="pagination">
+          <a class="button outline" href="#transmissions/${example.id}">Задача для практики ${smallArrow}</a>
+        </div>
+      </article>
+    </div>`,
+    mount:()=>{
+      const article=main.querySelector('.course');
+      const section=article.querySelector('.course-steps');
+      const visual=article.querySelector('.course-visuals');
+      const plan=visual.querySelector('[data-course-plan]');
+      const cue=visual.querySelector('[data-course-cue]');
+      const frameButton=visual.querySelector('[data-course-frame]');
+      const options={labels:true, ...example.modelOptions};
+      const scene=setupStage(example.model,options);
+      let index=0, frame=false;
+      const highlight=()=>{
+        for(const node of visual.querySelectorAll('svg [data-scheme]')) {
+          node.dataset.courseHighlight=String(steps[index].focus.includes(node.dataset.scheme));
+        }
+      };
+      const showView=view=>{
+        visual.querySelectorAll('[data-course-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.courseView===view)));
+        visual.querySelectorAll('[data-course-panel]').forEach(panel=>{panel.hidden=panel.dataset.coursePanel!==view;});
+        if(view==='side') scene.pause();
+      };
+      const showFrame=relative=>{
+        if(relative===frame) return;
+        frame=relative;
+        scene.update({...options,carrierFrame:frame});
+        frameButton.setAttribute('aria-pressed',String(frame));
+        frameButton.textContent=frame?'Вернуться к виду с корпуса':'Вид с водила';
+        highlight();
+      };
+      const show=()=>{
+        const step=steps[index];
+        section.innerHTML=stepper(steps,index,quiz(),nextLink);
+        cue.textContent=step.cue;
+        if(canChangeFrame) {
+          showFrame(Boolean(step.frame));
+          if(step.frame) showView('motion');
+        }
+        highlight();
+        if(plan) plan.innerHTML=plans(example,step.level,{focus:step.planFocus});
+      };
+      article.addEventListener('click',event=>{
+        const control=event.target.closest('button');
+        if(!control||control.disabled) return;
+        if(control.matches('[data-step]')) {
+          index=Number(control.dataset.step);
+          show();
+          section.querySelector('[aria-current="step"]').focus({preventScroll:true});
+        }
+        if(control.matches('[data-show-visual]')) visual.scrollIntoView({block:'start'});
+        if(control.matches('[data-course-return]')) {
+          section.scrollIntoView({block:'start'});
+          section.querySelector('[aria-current="step"]').focus({preventScroll:true});
+        }
+        if(control.matches('[data-course-view]')) showView(control.dataset.courseView);
+        if(control===frameButton) showFrame(!frame);
+        if(control.matches('[data-course-choice]')) {
+          const correct=Number(control.dataset.courseChoice)===check.correct;
+          const status=section.querySelector('.course-check .answer-status');
+          status.dataset.result=correct?'correct':'wrong';
+          status.textContent=correct?check.feedback:'Посмотри на выделенные детали и попробуй ещё раз.';
+          if(correct&&!solved()) {
+            state.lessonTests.push(lesson.id);
+            save();
+            main.querySelector('.course-directory [aria-current="page"]').insertAdjacentHTML('beforeend','<span class="done-mark" aria-label="Пройдено">✓</span>');
+          }
+        }
+      });
+      show();
+    },
+  };
+}
+
 function labPage(id) {
   const lab=pick(labs,id);
   const pair=lab.id==='pair', planet=lab.id==='planet', cycloid=lab.id==='cycloid';
@@ -665,12 +791,12 @@ function render(resetFocus=false) {
   }
   dispose();
   const [route,id]=hash.split('/');
-  const pages={home,tasks:taskPage,learn:lessonPage,lab:labPage,transmissions:transmissionPage,mock:mockPage};
+  const pages={home,tasks:taskPage,learn:lessonPage,lab:labPage,transmissions:transmissionPage,course:coursePage,mock:mockPage};
   page=Object.hasOwn(pages,route)?route:'home';
   const view=pages[page](id);
   main.innerHTML=view.html;
   document.querySelectorAll('[data-nav]').forEach(link=>{
-    if(link.dataset.nav===page||(page==='transmissions'&&link.dataset.nav==='tasks')) link.setAttribute('aria-current','page');
+    if(link.dataset.nav===page||(['transmissions','course'].includes(page)&&link.dataset.nav==='tasks')) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   });
   const title=main.querySelector('h1')?.textContent;

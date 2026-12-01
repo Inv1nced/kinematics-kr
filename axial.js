@@ -3,18 +3,18 @@ const path = (d,kind='') => `<path class="${kind}" d="${d}"/>`;
 const label = (x,y,value,kind='') => `<text class="${kind}" x="${x}" y="${y}" text-anchor="middle">${value}</text>`;
 const dot = (x,y,r,kind='') => `<circle class="${kind}" cx="${x}" cy="${y}" r="${r}"/>`;
 const cap = (x,y) => stroke(x-8,y,x+8,y);
-const group = (kind,body) => `<g class="${kind}">${body}</g>`;
+const group = (kind,body,part) => `<g class="${kind}"${part?` data-scheme="${part}"`:''}>${body}</g>`;
 
 function wheel(id,x,top,bottom,kind,labelX,labelY,split) {
   const rim=split===undefined?stroke(x,top,x,bottom):stroke(x,top,x,split-7)+stroke(x,split+7,x,bottom);
-  return group(kind,rim+cap(x,top)+cap(x,bottom)+label(labelX,labelY,id));
+  return group(kind,rim+cap(x,top)+cap(x,bottom)+label(labelX,labelY,id),id);
 }
 
 function ring(id,x,end,top,bottom,labelY,kind,split) {
   const offset=end>x?-18:18;
   const rim=split===undefined?`V${bottom}`:`V${split-7} M${x} ${split+7}V${bottom}`;
   return group(kind,path(`M${end} ${top+13}V${top}H${x}${rim}H${end}V${bottom-13}`)+
-    cap(end,top+13)+cap(end,bottom-13)+label(x+offset,labelY,id));
+    cap(end,top+13)+cap(end,bottom-13)+label(x+offset,labelY,id),id);
 }
 
 function support(x1,x2,y,kind='') {
@@ -26,17 +26,17 @@ function support(x1,x2,y,kind='') {
 }
 
 function bearing(x,y) {
-  return path(`M${x-16} ${y-5}H${x+16} M${x-16} ${y+5}H${x+16}`, 'ax-h');
+  return group('ax-h',path(`M${x-16} ${y-5}H${x+16} M${x-16} ${y+5}H${x+16}`),'H');
 }
 
 function mark(name,x,y,lx,ly) {
   return group('ax-point',stroke(x,y,lx,ly-4)+dot(x,y,3.2)+
-    `<rect x="${lx-8}" y="${ly-14}" width="16" height="17" rx="3"/>`+label(lx,ly,name));
+    `<rect x="${lx-8}" y="${ly-14}" width="16" height="17" rx="3"/>`+label(lx,ly,name),name);
 }
 
 function carrier(x,top,axis,end) {
   return group('ax-h',path(`M${x} ${top+5}V${axis}H${end}`)+
-    label(x+14,(axis+top)/2,'H'));
+    label(x+14,(axis+top)/2,'H'),'H');
 }
 
 function row(item) {
@@ -119,10 +119,9 @@ function ringDrive(item) {
     wheel('2',x1,y(2*shaft-a),y(a)-3,'ax-sat',x1-22,y(shaft)+5)+
     wheel('3',x3,y(c)+3,y(2*shaft-c),'ax-sat',x3+22,y(shaft)+15)+
     ring('4',rim,x3,y(c)-13,y(-c)+13,y(0)-28,'ax-out')+
-    stroke(x1,y(shaft),x3,y(shaft),'ax-sat ax-shaft')+
-    support(153,187,y(shaft))+
-    stroke(28,y(0),x1,y(0),'ax-in')+support(32,73,y(0))+
-    stroke(rim,y(0),347,y(0),'ax-out')+support(310,343,y(0));
+    group('',stroke(x1,y(shaft),x3,y(shaft),'ax-sat ax-shaft')+support(153,187,y(shaft)),'shaft')+
+    group('',stroke(28,y(0),x1,y(0),'ax-in')+support(32,73,y(0))+
+      stroke(rim,y(0),347,y(0),'ax-out')+support(310,343,y(0)),'O');
   return {
     height:342,parts,points:mark('A',x1,y(a),x1-29,y(a)+5)+mark('C',x3,y(c),x3-30,y(c)+5),
     caption:'Слева зацепляются 1 и 2. Справа колесо 3 находится внутри венца 4. Проследи прямой вал между 2 и 3.',

@@ -188,27 +188,31 @@ export function plans(item,level,settings={}) {
   const point=(x,y,style)=>`<circle cx="${x}" cy="${y}" r="3.2" class="${style}"/>`;
   const text=(x,y,label,style='',anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" class="plan-label ${style}">${label}</text>`;
   const segment=(x1,y1,x2,y2,style,tail='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${style}" ${tail}/>`;
+  const focus=(id,body)=>settings.focus
+    ?`<g data-plan-focus="${settings.focus.includes(id)}">${body}</g>`
+    :body;
   let linear=text(21,23,'Линейные скорости','plan-caption','start')+segment(x(0),36,x(0),226,'plan-axis');
   linear+=text(21,250,'Вертикаль: положение точки','plan-caption','start');
   const qLabels=distributeLabels(item.q.map(([,q])=>y(q)).reverse(),41,222,15).reverse();
   for(const [i,[name,q]] of item.q.entries()) {
     const pos=y(q);
-    linear+=segment(82,pos,302,pos,'plan-guide')+point(x(0),pos,'plan-point');
-    linear+=segment(70,qLabels[i],82,pos,'plan-guide')+text(16,qLabels[i]+4,name,'','start')+text(313,qLabels[i]+4, q ? signed(q*paper,2).slice(1) : '0','plan-q','end');
+    linear+=focus(name,segment(82,pos,302,pos,'plan-guide')+point(x(0),pos,'plan-point')+
+      segment(70,qLabels[i],82,pos,'plan-guide')+text(16,qLabels[i]+4,name,'','start')+
+      text(313,qLabels[i]+4,q?signed(q*paper,2).slice(1):'0','plan-q','end'));
   }
   for(const part of item.lines.filter(line=>line.show<=level)) {
     const early=[['row',50],['class-147',50],['class-150',40]].find(([id])=>id===item.id);
     const stop=early&&part.id==='2'&&level<2;
     const start=item.id==='class-160'&&part.id==='3/3′'&&level<2;
-    linear+=segment(x(start?0:part.v0),y(start?37.5:part.q0),x(stop?0:part.v1),y(stop?early[1]:part.q1),'plan-ray '+part.color);
+    linear+=focus(part.id,segment(x(start?0:part.v0),y(start?37.5:part.q0),x(stop?0:part.v1),y(stop?early[1]:part.q1),'plan-ray '+part.color));
   }
   const visible=item.markers.filter(mark=>mark.show<=level).sort((a,b)=>b.q-a.q);
   const velocityLabels=distributeLabels(visible.map(mark=>y(mark.q)-8),40,224,14);
   for(const [i,mark] of visible.entries()) {
-    linear+=point(x(mark.v),y(mark.q),'plan-contact');
-    if(mark.v) linear+=segment(x(0),y(mark.q),x(mark.v),y(mark.q),'plan-vector','marker-end="url(#plan-arrow)"');
+    let drawing=point(x(mark.v),y(mark.q),'plan-contact');
+    if(mark.v) drawing+=segment(x(0),y(mark.q),x(mark.v),y(mark.q),'plan-vector','marker-end="url(#plan-arrow)"');
     const labelX=mark.v<0?x(mark.v)-7:x(mark.v)+8;
-    linear+=text(labelX,velocityLabels[i],signed(mark.v*velocityFactor,2),'plan-v',mark.v<0?'end':'start');
+    linear+=focus(mark.id,drawing+text(labelX,velocityLabels[i],signed(mark.v*velocityFactor,2),'plan-v',mark.v<0?'end':'start'));
   }
 
   const origin=166, poleY=188;
@@ -219,7 +223,7 @@ export function plans(item,level,settings={}) {
   let angular=text(21,23,'Угловые скорости','plan-caption','start');
   if(level>=4) angular+=segment(31,readY,305,readY,'plan-axis')+
     segment(origin,readY,origin,poleY,'plan-guide')+
-    point(origin,poleY,'plan-point')+text(origin,poleY+19,'Π');
+    focus('Π',point(origin,poleY,'plan-point')+text(origin,poleY+19,'Π'));
   const dimensionX=19;
   if(level>=4) angular+=segment(dimensionX,readY,dimensionX,poleY,'plan-guide')+
     segment(dimensionX-4,readY,dimensionX+4,readY,'plan-guide')+
@@ -233,12 +237,13 @@ export function plans(item,level,settings={}) {
     endpoints.sort((a,b)=>a.x-b.x);
     const labelXs=distributeLabels(endpoints.map(r=>r.x),39,292,37);
     for(const [i,ray] of endpoints.entries()) {
-      if(ray.color) angular+=segment(origin,poleY,ray.x,readY,'plan-ray '+ray.color);
-      angular+=point(ray.x,readY,'plan-point');
+      let drawing=ray.color?segment(origin,poleY,ray.x,readY,'plan-ray '+ray.color):'';
+      drawing+=point(ray.x,readY,'plan-point');
       const lx=labelXs[i];
-      angular+=segment(ray.x,readY-2,lx,readY-15,'plan-guide');
-      angular+=text(lx,readY-17,ray.id==='0/3'?'0 / 3':ray.id);
-      if(level>=5) angular+=text(lx,readY-34,signed(ray.v,Math.abs(ray.v)<1?3:2),'plan-v');
+      drawing+=segment(ray.x,readY-2,lx,readY-15,'plan-guide')+
+        text(lx,readY-17,ray.id==='0/3'?'0 / 3':ray.id);
+      if(level>=5) drawing+=text(lx,readY-34,signed(ray.v,Math.abs(ray.v)<1?3:2),'plan-v');
+      angular+=focus(ray.id,drawing);
     }
   } else {
     angular+=text(origin,121,'Следом перенесём сюда наклоны','plan-caption')+
@@ -246,7 +251,8 @@ export function plans(item,level,settings={}) {
   }
   if(level>=4) angular+=text(21,250,'Горизонталь: отметки от нуля','plan-caption','start');
   const frame=(body,alt,arrow=false)=>`<svg viewBox="0 0 326 265" role="img" aria-label="${alt}" class="plan-drawing">${arrow?'<defs><marker id="plan-arrow" markerWidth="5" markerHeight="5" refX="4.5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#b34b12"/></marker></defs>':''}${body}</svg>`;
-  return `<div class="plans-grid">${frame(linear,'План линейных скоростей',true)}${frame(angular,'План угловых скоростей')}</div>`;
+  const showAngular=!settings.focus||level>=4;
+  return `<div class="plans-grid">${frame(linear,'План линейных скоростей',true)}${showAngular?frame(angular,'План угловых скоростей'):''}</div>`;
 }
 
 export function planReadings(item,settings) {

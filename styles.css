@@ -443,3 +443,45 @@ input[type=range],input[type=checkbox] { accent-color: var(--accent); }
 .ax-motion p { margin: 0; padding: 0 12px 10px; color: #365375; line-height: 1.45; }
 .ax-time { display: grid; gap: 1px; padding: 0 12px 4px; font-weight: 700; }
 .ax-time input { width: 100%; min-height: 40px; margin: 0; }
+
+.course-entry { color: var(--accent-deep); background: var(--soft); }
+.course .context { max-width: 62ch; }
+.course-condition { margin-bottom: 20px; }
+.course-steps { margin-top: 0; scroll-margin-top: 12px; }
+.course-visuals { min-width: 0; container-type: inline-size; scroll-margin-top: 12px; }
+.course-cue {
+  margin-bottom: 9px;
+  padding: 10px 12px;
+  border-left: 3px solid #4e75c9;
+  background: #eaf2ff;
+  color: #233f66;
+  font-size: .88rem;
+}
+.course-cue p { margin: 3px 0 0; }
+.course-diagram-grid { display: grid; align-items: start; gap: 10px; }
+.course-views,.course-plan { min-width: 0; }
+.course-views .method-switch { margin-bottom: 8px; }
+.course-views .button { min-height: 42px; }
+.course-frame { margin-bottom: 8px; }
+.course-frame[aria-pressed=true] { border-color: var(--accent); background: var(--soft); }
+.course-views .axial-controls,.course-views .ax-motion,.course-views .figure-caption,.course-return { display: none; }
+.course-plan .plans-grid { grid-template-columns: minmax(0,1fr); }
+.course-visuals [data-course-highlight=false] { opacity: .43; }
+.course-plan [data-plan-focus=false] { opacity: .5; }
+.course-visuals [data-course-highlight=true] .contact { stroke: #8d3518; stroke-width: 1.6; }
+.course-visuals [data-course-highlight=true].ax-point circle { r: 4.5; }
+.course-check { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.course-check .button { justify-content: flex-start; text-align: left; }
+.course-check .answer-status[data-result=correct] { color: var(--green); }
+.course-check .answer-status[data-result=wrong] { color: var(--rust); }
+.course .pagination { flex-wrap: wrap; }
+@container (min-width: 535px) {
+  .course-diagram-grid.with-plan { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+}
+@media (max-width: 790px) {
+  .course-grid > .course-steps { order: 0; }
+  .course-grid > .course-visuals { order: 1; }
+  .course-return { display: block; margin-top: 9px; }
+  .course .step-chips button { width: 40px; min-height: 40px; }
+  .course .step-controls .button { min-height: 44px; }
+}
