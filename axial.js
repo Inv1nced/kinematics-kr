@@ -81,6 +81,7 @@ function compound(item,reverted) {
 
 function planet(item,type) {
   const mixed=type==='mixed', fixedSun=item.modelOptions?.sunFixed;
+  const rotatingRing=item.modelOptions?.inputRates;
   const marks=Object.fromEntries(item.q);
   const y=q=>166-q*126/marks.C;
   const hub=y(0),b=y(marks.B??marks['O₂']),a=y(marks.A),c=y(marks.C);
@@ -91,7 +92,7 @@ function planet(item,type) {
     wheel(sunId,x,a+3,hub+(hub-a),sunKind,x+24,hub+29)+
     wheel('2',x,c+3,a-3,'ax-sat',x-21,b+5);
   parts+=fixedSun?support(111,x,hub,sunKind):stroke(108,hub,x,hub,sunKind)+support(111,146,hub);
-  parts+=mixed||fixedSun?stroke(25,hub,71,hub,ringKind)+support(28,57,hub):
+  parts+=mixed||fixedSun||rotatingRing?stroke(25,hub,71,hub,ringKind)+support(28,57,hub):
     support(34,71,hub,ringKind)+stroke(34,hub,71,hub,ringKind);
   if(mixed) {
     parts+=stroke(x,b,307,b,'ax-sat')+support(248,298,b);
@@ -106,7 +107,25 @@ function planet(item,type) {
     points:mark('A',x,a,x-31,a+5)+mark('C',x,c,x-31,c+5)+
       (mixed?'':mark('B',221,b,269,b+5)+mark('O',221,hub,221,hub+26)),
     caption:mixed?'Ось 2 держит стойка. A — внешнее зацепление, C — зацепление с венцом изнутри.':
-      `${fixedSun?'Солнце 3 закреплено.':'Венец 3 закреплён.'} A — контакт с солнцем, C — с венцом. H держит ось сателлита в B.${item.id==='class-153'?' Барабан вращается вместе с H.':''}`,
+      `${fixedSun?'Солнце 3 закреплено.':rotatingRing?'Солнце 1 и венец 3 вращаются.':'Венец 3 закреплён.'} A — контакт с солнцем, C — с венцом. H держит ось сателлита в B.${item.id==='class-153'?' Барабан вращается вместе с H.':''}`,
+  };
+}
+
+function ringDrive(item) {
+  const {A:a,'O₂/O₃':shaft,C:c}=Object.fromEntries(item.q);
+  const y=q=>196-q*1.52;
+  const x1=102,x3=232, rim=300;
+  const parts=wheel('1',x1,y(a)+3,y(-a),'ax-in',x1+21,y(0)+18)+
+    wheel('2',x1,y(2*shaft-a),y(a)-3,'ax-sat',x1-22,y(shaft)+5)+
+    wheel('3',x3,y(c)+3,y(2*shaft-c),'ax-sat',x3+22,y(shaft)+15)+
+    ring('4',rim,x3,y(c)-13,y(-c)+13,y(0)-28,'ax-out')+
+    stroke(x1,y(shaft),x3,y(shaft),'ax-sat ax-shaft')+
+    support(153,187,y(shaft))+
+    stroke(28,y(0),x1,y(0),'ax-in')+support(32,73,y(0))+
+    stroke(rim,y(0),347,y(0),'ax-out')+support(310,343,y(0));
+  return {
+    height:342,parts,points:mark('A',x1,y(a),x1-29,y(a)+5)+mark('C',x3,y(c),x3-30,y(c)+5),
+    caption:'Слева зацепляются 1 и 2. Справа колесо 3 находится внутри венца 4. Проследи прямой вал между 2 и 3.',
   };
 }
 
@@ -175,6 +194,7 @@ function axialModel(item,type) {
     case 'reverted': return compound(item,type==='reverted');
     case 'mixed':
     case 'planet': return planet(item,type);
+    case 'ring-drive': return ringDrive(item);
     case 'david': return item.modelOptions.internal?internalDavid():externalDavid(item,item.modelOptions.prefix);
     case 'dial': return dial();
   }

@@ -153,6 +153,10 @@ progress::-moz-progress-bar { background: var(--accent); }
 .knowledge p,.ready p,.plan-wrap > p { color: var(--muted); margin: 6px 0 8px; }
 .choices,.method-switch { display: flex; flex-wrap: wrap; gap: 6px; }
 .method-switch [aria-pressed=true] { color: white; background: var(--accent); border-color: var(--accent); }
+.method-switch .button.outline[aria-pressed=true]:hover { color: white; background: var(--accent-deep); }
+.checkpoint form { display: grid; gap: .45rem; margin-top: .75rem; }
+.checkpoint form .button { justify-self: start; }
+.checkpoint .hint { margin-bottom: .5rem; }
 .source-note { color: var(--muted); font-size: .81rem; margin-top: 20px; }
 .lab-controls { display: grid; gap: 9px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 7px; margin: 14px 0 10px; }
 .lab-controls label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); font-weight: 710; }

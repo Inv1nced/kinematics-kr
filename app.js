@@ -1,7 +1,7 @@
 import { tasks, groups, num, mm, symbol, symbols } from './content.js';
 import { lessons, labs, route } from './lessons.js';
 import { diagram, metrics, player, toothDetail } from './diagrams.js';
-import { transmissions, plans, planReference } from './transmission.js';
+import { transmissions, examPractice, plans, planReference } from './transmission.js';
 import { classTransmissions } from './practice.js';
 import { axialView, bindAxial } from './axial.js';
 import { graphicLesson, geometryMotion, bindGeometryMotion, scaleCard, syncScaleCard, paperDiameter } from './geometry.js';
@@ -157,6 +157,30 @@ function stepper(steps, step, final = null) {
     <button class="button primary" type="button" data-step="${step+1}"${step===end?' disabled':''}>Следующий шаг →</button></div>`;
 }
 
+function practiceStep(item,index,completed) {
+  const {checkpoints}=item;
+  const step=checkpoints[index];
+  const last=index===checkpoints.length-1;
+  const correctMessage=last?'Верно. Сравни отрезки на плане и введи итоговый ответ.':'Верно. Сверь своё построение с планом.';
+  const status=completed.has(index)?`<p class="answer-status" data-result="correct">${correctMessage}</p>`:
+    `<form data-checkpoint-form>
+      <label class="answer-field"><span>${math(step.label)}${step.unit?` <small>${step.unit}</small>`:''}</span>
+        <input name="checkpoint" inputmode="decimal" type="text" autocomplete="off" spellcheck="false" aria-describedby="checkpoint-status">
+      </label>
+      <button class="button primary" type="submit">Проверить шаг</button>
+      <p id="checkpoint-status" class="answer-status" role="status"></p>
+    </form>
+    <details class="hint"><summary>Подсказка к шагу</summary><p>${step.hint}</p></details>`;
+  return `<div class="stepper-head"><strong tabindex="-1" aria-current="step">Шаг ${index+1} из ${checkpoints.length}</strong></div>
+    <div class="step-text checkpoint"><h3>${step.title}</h3><p>${step.question}</p>
+      ${status}<button type="button" class="visual-jump" data-show-visual>Посмотреть на плане ↗</button>
+    </div>
+    <div class="step-controls">
+      <button class="button outline" type="button" data-step="${index-1}"${index===0?' disabled':''}>← Назад</button>
+      <button class="button primary" type="button" ${last?'data-practice-go':`data-step="${index+1}"`}${completed.has(index)?'':' disabled'}>${last?'К итоговому ответу ↑':'Следующий шаг →'}</button>
+    </div>`;
+}
+
 function taskPage(id) {
   const item=pick(tasks,id);
   const labels=item.answers.map(a=>({ ...a, label:symbol(a.key), accessible:symbols[a.key], unit:mm(a.key)?'мм':'' }));
@@ -301,9 +325,10 @@ function transmissionPage(id) {
   const item=id&&id!=='geometry'?pick(transmissions,id):graphicLesson;
   const intro=item===graphicLesson;
   const classroom=classTransmissions.includes(item);
+  const authored=examPractice.includes(item);
   const fields=item.fields.map(([label,value,unit])=>({label,value,unit,accessible:
     ({'i':'Передаточное отношение','a':'Межосевое расстояние','n':'Частота вращения','φ':'Угол поворота'}[label[0]]??label)}));
-  const otherCases=transmissions.filter(example=>!example.source);
+  const otherCases=transmissions.filter(example=>!example.source&&!examPractice.includes(example));
   const figureCaption=item.focusLegend?.join('. ') ??
     (item.id==='planet'?'Венец закреплён. A — контакт с солнцем, B — ось сателлита, C — контакт с венцом.':
       'Пунктир показывает оси и делительные окружности. Буквы отмечают полюсы зацепления.');
@@ -313,6 +338,10 @@ function transmissionPage(id) {
         <div class="side-head"><h2>Часть 2</h2></div>
         ${directoryLink('transmissions',graphicLesson,graphicLesson.short,intro)}
         ${otherCases.map(tr=>directoryLink('transmissions',tr,tr.short,tr===item,state.transmission.includes(tr.id))).join('')}
+        <details class="class-directory" open>
+          <summary>Авторские задачи · уровень КР</summary>
+          ${examPractice.map(tr=>directoryLink('transmissions',tr,tr.short,tr===item,state.transmission.includes(tr.id))).join('')}
+        </details>
         <details class="class-directory"${classroom&&!matchMedia('(max-width: 790px)').matches?' open':''}>
           <summary>Задачи с практик <span>${classTransmissions.length}</span></summary>
           ${classTransmissions.map(tr=>directoryLink('transmissions',tr,tr.short,tr===item,state.transmission.includes(tr.id))).join('')}
@@ -320,7 +349,7 @@ function transmissionPage(id) {
         <a class="directory-link forward" href="#mock">Пробная КР ${smallArrow}</a>
       </aside>
       <article class="work-body">
-        <div class="page-meta"><span>Передаточные отношения</span><span>${intro?'Графический метод':classroom?'С практики':'Учебный пример'}</span></div>
+        <div class="page-meta"><span>Передаточные отношения</span><span>${intro?'Графический метод':classroom?'С практики':authored?'Авторская задача':'Учебный пример'}</span></div>
         <h1>${item.title}</h1>
         ${intro?`<div class="geo-brief">
           <p>На чертеже встречаются три длины в миллиметрах. Они отвечают на разные вопросы.</p>
@@ -333,7 +362,7 @@ function transmissionPage(id) {
             <p class="context">${item.input}</p><p><strong>${item.target}</strong></p>
             ${intro?geometryMotion():`${answerForm(fields)}
               <details class="hint"><summary>Подсказка</summary><p>${item.graphic[0].story}</p></details>
-              <div class="method-switch" aria-label="Способ решения"><button class="button outline" data-method="algebra" type="button" aria-pressed="false">Аналитически</button><button class="button outline" data-method="graphic" type="button" aria-pressed="false">Графически</button></div>`}
+              <div class="method-switch" aria-label="Способ решения">${authored?'<button class="button outline" data-method="practice" type="button" aria-pressed="false">Решать по шагам</button>':''}<button class="button outline" data-method="algebra" type="button" aria-pressed="false">Аналитически</button><button class="button outline" data-method="graphic" type="button" aria-pressed="false">Графически</button></div>`}
             <section class="solution" id="trans-solution" hidden></section>
           </section>
           <div class="visual-stack">
@@ -370,7 +399,7 @@ function transmissionPage(id) {
           <li>Для каждого звена найди две известные скорости. Построй прямую через концы этих векторов. Точка неподвижной оси задаёт нулевой вектор.</li>
           <li>Перенеси наклоны к одному полюсу. Раздели подписанные горизонтальные отрезки с учётом знаков.</li>
         </ol><a class="plain-link" href="#transmissions/geometry">Почему работают эти три шага ${smallArrow}</a></section>`}
-        <p class="source-note">${item.source?esc(item.source)+'. Перерисовано для тренажёра.':'Метод по лекции «Графический анализ РМ» и записям с практик.'}</p>
+        ${authored?'':`<p class="source-note">${item.source?esc(item.source)+'. Перерисовано для тренажёра.':'Метод по лекции «Графический анализ РМ» и записям с практик.'}</p>`}
       </article></div>`,
     mount:()=>{
       const onOrbitFrame=bindAxial(main.querySelector('[data-axial]'),main.querySelector('[data-stage] .timeline input'));
@@ -381,13 +410,21 @@ function transmissionPage(id) {
       const controls=wrapper.querySelector('[data-geo-controls]');
       const paper=wrapper.querySelector('[data-paper-diagram]');
       const buttons=Array.from(main.querySelectorAll('[data-method]'));
+      const answer=main.querySelector('.exercise > .answer-form');
+      const completed=new Set();
       const settings={height:item.polarHeight,arrow:planReference(item),paper:1,zero:null};
       let method=intro?'graphic':null,current=0;
       const draw=()=>{
-        if(method!=='graphic') return;
-        const level=item.graphic[current].level;
-        plan.innerHTML=plans(item,level,settings);
-        syncScaleCard(controls,item,level,settings);
+        if(method!=='graphic'&&method!=='practice') return;
+        const practice=method==='practice';
+        let level;
+        if(practice) {
+          const revealed=completed.has(current)?current:current-1;
+          level=revealed===item.checkpoints.length-1?5:item.checkpoints[revealed]?.level??0;
+        } else level=item.graphic[current].level;
+        plan.innerHTML=plans(item,level,practice?{}:settings);
+        if(practice) controls.hidden=true;
+        else syncScaleCard(controls,item,level,settings);
         if(paper) {
           paper.hidden=level!==0&&settings.paper===1;
           if(!paper.hidden) paper.innerHTML=paperDiameter(settings.paper);
@@ -395,12 +432,13 @@ function transmissionPage(id) {
       };
       const show=()=>{
         section.hidden=false;
-        wrapper.hidden=method!=='graphic';
-        const steps=item[method];
+        wrapper.hidden=method==='algebra';
+        const practice=method==='practice';
+        const steps=practice?item.checkpoints:item[method];
         const end=`<div class="solution-answer"><strong>Ответ</strong>${formula(item.result)}</div>`;
-        section.innerHTML=stepper(steps,current,end);
+        section.innerHTML=practice?practiceStep(item,current,completed):stepper(steps,current,end);
         wrapper.querySelector('[data-geo-prev]').disabled=current===0;
-        wrapper.querySelector('[data-geo-next]').disabled=current===steps.length-1;
+        wrapper.querySelector('[data-geo-next]').disabled=current===steps.length-1||(practice&&!completed.has(current));
         wrapper.querySelector('[data-geo-status]').textContent=`Шаг ${current+1} из ${steps.length}`;
         draw();
       };
@@ -437,11 +475,33 @@ function transmissionPage(id) {
           main.querySelector('.visual-stack').scrollIntoView({block:'start'});
           return;
         }
+        if(event.target.closest('[data-practice-go]')) {
+          answer.querySelector('input').focus();
+          return;
+        }
         const button=event.target.closest('[data-step]');
         if(!button||button.disabled) return;
         current=Number(button.dataset.step);
         show();
         section.querySelector('[aria-current="step"]').focus({preventScroll:true});
+      });
+      if(authored) section.addEventListener('submit',event=>{
+        const form=event.target;
+        if(!form.matches('[data-checkpoint-form]')) return;
+        event.preventDefault();
+        const input=form.elements.checkpoint;
+        const result=grade(parseAnswer(input.value),item.checkpoints[current]);
+        if(result!=='correct') {
+          const status=form.querySelector('.answer-status');
+          input.setAttribute('aria-invalid','true');
+          status.dataset.result='wrong';
+          status.textContent=result==='invalid'?'Введи число без единиц.':'Перепроверь число и знак. Можно открыть подсказку к шагу.';
+          input.focus();
+          return;
+        }
+        completed.add(current);
+        show();
+        section.querySelector('.step-controls .primary').focus({preventScroll:true});
       });
       if(intro) {
         cleanup.push(bindGeometryMotion(main.querySelector('.geo-motion')));
@@ -455,7 +515,7 @@ function transmissionPage(id) {
         show();
         return;
       }
-      bindAnswer(main.querySelector('form'),fields,()=>{
+      bindAnswer(answer,fields,()=>{
         if(!state.transmission.includes(item.id)) {
           state.transmission.push(item.id);
           main.querySelector('.directory-link[aria-current]').insertAdjacentHTML('beforeend','<span class="done-mark" aria-label="Пройдено">✓</span>');

@@ -143,9 +143,17 @@ export function syncScaleCard(wrapper,item,level,settings) {
   if(level>=4) {
     const {readings,from,to,ratio}=planReadings(item,settings);
     const marks=readings.map(ray=>`K${ray.id==='0/3'?'₃':ray.id} = ${signed(ray.v)}`).join(' · ');
-    const result=ratio===null?'Нулевой отрезок выхода. Отношение для выбранной системы не определено.':
-      `i(${from} → ${to}) = ${signed(ratio)}`;
-    status.innerHTML=`<span>${marks} мм</span><strong>${result}</strong>`;
+    let result='';
+    if(item.speedOutputs) {
+      if(level>=5) {
+        const factor=item.modelOptions.inputRates[0]/readings.find(ray=>ray.id===from).v;
+        result=item.speedOutputs.map(id=>`n<sub>${id}</sub> = ${signed(readings.find(ray=>ray.id===id).v*factor)} об/мин`).join(' · ');
+      }
+    } else {
+      result=ratio===null?'Нулевой отрезок выхода. Отношение для выбранной системы не определено.':
+        `i(${from} → ${to}) = ${signed(ratio)}`;
+    }
+    status.innerHTML=`<span>${marks} мм</span>${result?`<strong>${result}</strong>`:''}`;
   } else {
     status.textContent=level===0?'Размерная линия и стрелки скорости используют свои масштабы.':
       `Стрелка ${reference}${reference}′ задаёт масштаб скоростей на листе. При её изменении все скорости на этом плане меняются пропорционально.`;

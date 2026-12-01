@@ -232,6 +232,27 @@ function mechanismModel(type, opt) {
   if(type==='reverted') return revertedModel();
   if(type==='david') return davidModel(opt);
   if(type==='dial') return dialModel();
+  if(type==='ring-drive') {
+    const [z1,z2,z3,z4]=[24,36,20,80], k=1.28;
+    const left=104,right=438,y=144, offset=(z1+z2)*k;
+    const wheels=[
+      {z:z1,x:left,y,id:1,kind:'blue',phase:0},
+      {z:z2,x:left+offset,y,id:2,kind:'teal',phase:Math.PI-Math.PI/z2},
+      {z:z4,x:right,y,id:4,kind:'ochre',phase:Math.PI/z4,internal:true},
+      {z:z3,x:right+offset,y,id:3,kind:'teal',phase:0},
+    ];
+    let body=centerline(38,y,267,y)+centerline(309,y,599,y);
+    body+=wheels.map(w=>wheel({...w,r:w.z*k})).join('');
+    for (const [px,name] of [[left+z1*k,'A'],[right+z4*k,'C']]) {
+      body+=circle(px,y,4,'contact')+label(px,y+23,name);
+    }
+    body+=label(right,y+z4*k+16,'4','hub-id')+
+      label(151,290,'Первая ступень · 1–2')+label(448,290,'Вторая ступень · 3–4')+
+      label(320,322,'Колёса 2 и 3 на одном валу');
+    const rates={1:1,2:-z1/z2,3:-z1/z2,4:-z1*z3/(z2*z4)};
+    return {html:svg(body,'Внешняя пара 1–2 и внутренняя пара 3–4 на общем валу',342),
+      moving:wheels.map(({id,phase})=>[id,rates[id],phase])};
+  }
   if (type==='row') {
     const y=170, z=[20,30,40], x=[107,237,419], r=z.map(n=>n*2.6);
     const phase=[0,Math.PI-Math.PI/30,0];
@@ -259,16 +280,19 @@ function mechanismModel(type, opt) {
     const isPlanet=type==='planet', isInternal=type==='internal', x=306,y=175,r=137;
     const [zs,zp,zr]=isPlanet?(opt.teeth??[36,18,72]):isInternal?[0,22,60]:[20,20,60];
     const sunFixed=isPlanet&&opt.sunFixed;
+    const inputRates=isPlanet&&opt.inputRates;
     const sun=Number(!sunFixed);
     const rs=r*zs/zr,rp=r*zp/zr,arm=isInternal?r-rp:rs+rp, xp=x+arm;
     const ps=Math.PI/(zs||1), pp=isInternal?Math.PI/zp:0, pr=isInternal?0:Math.PI/zr;
-    const h=isPlanet&&!opt.lockCarrier?(sunFixed?zr:zs)/(zs+zr):0;
-    const ring=isInternal?zp/zr:sunFixed?1:isPlanet&&opt.lockCarrier?-zs/zr:type==='mixed'?-1/3:0;
+    const ring=isInternal?zp/zr:sunFixed?1:isPlanet&&opt.lockCarrier?-zs/zr:
+      inputRates?inputRates[1]/inputRates[0]:type==='mixed'?-1/3:0;
+    const h=isPlanet&&!opt.lockCarrier?(zs*sun+zr*ring)/(zs+zr):0;
     const pin=isInternal?1:h-zs/zp*(sun-h);
     const frame=isPlanet&&opt.carrierFrame?h:0;
     let body=centerline(116,y,500,y);
     body+=wheel({z:zr,r,x,y,id:'ring',kind:'ochre',internal:true,phase:pr});
-    body+=label(612,40,isInternal?'Венец 2':sunFixed?'Венец 1 · солнце 3 закреплено':isPlanet&&!opt.lockCarrier&&!frame?'Венец 3 закреплён':'Венец 3','draft-label','end');
+    body+=label(612,40,isInternal?'Венец 2':sunFixed?'Венец 1 · солнце 3 закреплено':
+      inputRates?'Венец 3 вращается':isPlanet&&!opt.lockCarrier&&!frame?'Венец 3 закреплён':'Венец 3','draft-label','end');
     if (zs) body+=wheel({z:zs,r:rs,x,y,id:sunFixed?3:1,phase:ps});
     body+=`<g data-orbit transform="rotate(0 ${x} ${y})">`;
     if (isPlanet) body+=`<path d="M${x} ${y}H${xp}" class="carrier"/>`;
