@@ -146,7 +146,7 @@ export function syncScaleCard(wrapper,item,level,settings) {
     let result='';
     if(item.speedOutputs) {
       if(level>=5) {
-        const factor=item.modelOptions.inputRates[0]/readings.find(ray=>ray.id===from).v;
+        const factor=(item.speedInput??item.modelOptions.inputRates[0])/readings.find(ray=>ray.id===from).v;
         result=item.speedOutputs.map(id=>`n<sub>${id}</sub> = ${signed(readings.find(ray=>ray.id===id).v*factor)} об/мин`).join(' · ');
       }
     } else {
